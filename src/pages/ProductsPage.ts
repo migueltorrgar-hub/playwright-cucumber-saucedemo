@@ -7,6 +7,7 @@ export class ProductsPage {
   private readonly productPrices: Locator;
   private readonly page: Page;
   private readonly sortDropdown: Locator;
+  private readonly cartBadge: Locator;
 
   constructor(page: Page) {
 
@@ -21,6 +22,8 @@ export class ProductsPage {
     this.page = page;
 
     this.sortDropdown = page.locator('[data-test="product-sort-container"]');
+
+    this.cartBadge = page.locator('.shopping_cart_badge');
 
   }
 
@@ -96,6 +99,55 @@ async sortProductsByNameAtoZ(): Promise<void> {
 async sortProductsByNameZtoA(): Promise<void> {
 
   await this.sortDropdown.selectOption('za');
+
+}
+
+// Add a specific product to the cart
+async addProductToCart(productName: string): Promise<void> {
+
+  const product = this.page.locator('.inventory_item').filter({
+    has: this.page.locator('.inventory_item_name', {
+      hasText: productName
+    })
+  });
+
+  const addButton = product.getByRole('button', {
+    name: 'Add to cart'
+  });
+
+  await addButton.click();
+
+}
+
+// Remove a specific product from the cart
+async removeProductFromCart(productName: string): Promise<void> {
+
+  const product = this.page.locator('.inventory_item').filter({
+    has: this.page.locator('.inventory_item_name', {
+      hasText: productName
+    })
+  });
+
+  const removeButton = product.getByRole('button', {
+    name: 'Remove'
+  });
+
+  await removeButton.click();
+
+}
+
+// Get shopping cart item count
+async getCartCount(): Promise<number> {
+
+  const badgeCount = await this.cartBadge.count();
+
+  if (badgeCount === 0) {
+    return 0;
+  }
+
+  const count = await this.cartBadge.innerText();
+
+  return Number(count);
 
 }
 

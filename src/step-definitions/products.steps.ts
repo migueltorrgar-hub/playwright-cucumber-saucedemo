@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 
 import { CustomWorld } from '../support/world';
 import { ProductsPage } from '../pages/ProductsPage';
+import { CartPage } from '../pages/CartPage';
 
 Then(
   'the products list should contain {int} products',
@@ -216,6 +217,93 @@ Then(
     );
 
     expect(actualNames).toEqual(sortedNames);
+
+  }
+);
+
+When(
+  'the user adds {string} to the cart',
+  async function (this: CustomWorld, productName: string) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    await productsPage.addProductToCart(productName);
+
+  }
+);
+
+Then(
+  'the shopping cart should contain {int} items',
+  async function (this: CustomWorld, expectedCount: number) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    const actualCount = await productsPage.getCartCount();
+
+    expect(actualCount).toBe(expectedCount);
+
+  }
+);
+
+When(
+  'the user removes {string} from the cart',
+  async function (this: CustomWorld, productName: string) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    await productsPage.removeProductFromCart(productName);
+
+  }
+);
+
+When(
+  'the user opens the shopping cart',
+  async function (this: CustomWorld) {
+
+    const cartPage = new CartPage(this.page);
+
+    await cartPage.openCart();
+
+  }
+);
+
+Then(
+  'the shopping cart should contain the following products',
+  async function (this: CustomWorld, dataTable: DataTable) {
+
+    const cartPage = new CartPage(this.page);
+
+    const actualProducts = await cartPage.getCartProductNames();
+
+    const expectedProducts = dataTable
+      .raw()
+      .map(([productName]) => productName);
+
+    expect(actualProducts).toEqual(expectedProducts);
+
+  }
+);
+
+When(
+  'the user removes {string} from the shopping cart',
+  async function (this: CustomWorld, productName: string) {
+
+    const cartPage = new CartPage(this.page);
+
+    await cartPage.removeProductFromCart(productName);
+
+  }
+);
+
+Then(
+  'the shopping cart should be empty',
+  async function (this: CustomWorld) {
+
+    const cartPage = new CartPage(this.page);
+
+    const actualCount = await cartPage.getCartItemCount();
+
+    expect(actualCount).toBe(0);
 
   }
 );
