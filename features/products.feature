@@ -13,3 +13,14 @@ Feature: Product Sorting
   Scenario: Sort products by price from high to low
     When the user sorts products by price from high to low
     Then the products should be sorted by price from high to low
+
+
+    @regression
+  Scenario: Sort products by name from A to Z
+    When the user sorts products by name from A to Z
+    Then the products should be sorted by name from A to Z
+
+      @regression
+  Scenario: Sort products by name from Z to A
+    When the user sorts products by name from Z to A
+    Then the products should be sorted by name from Z to A
