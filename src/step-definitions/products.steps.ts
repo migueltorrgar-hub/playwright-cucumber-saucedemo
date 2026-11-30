@@ -161,3 +161,61 @@ Then(
 
   }
 );
+
+// Sort products by name: A to Z
+When(
+  'the user sorts products by name from A to Z',
+  async function (this: CustomWorld) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    await productsPage.sortProductsByNameAtoZ();
+
+  }
+);
+
+// Sort products by name: Z to A
+When(
+  'the user sorts products by name from Z to A',
+  async function (this: CustomWorld) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    await productsPage.sortProductsByNameZtoA();
+
+  }
+);
+
+Then(
+  'the products should be sorted by name from A to Z',
+  async function (this: CustomWorld) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    const actualNames = await productsPage.getProductNames();
+
+    const sortedNames = [...actualNames].sort((a, b) =>
+      a.localeCompare(b)
+    );
+
+    expect(actualNames).toEqual(sortedNames);
+
+  }
+);
+
+Then(
+  'the products should be sorted by name from Z to A',
+  async function (this: CustomWorld) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    const actualNames = await productsPage.getProductNames();
+
+    const sortedNames = [...actualNames].sort((a, b) =>
+      b.localeCompare(a)
+    );
+
+    expect(actualNames).toEqual(sortedNames);
+
+  }
+);

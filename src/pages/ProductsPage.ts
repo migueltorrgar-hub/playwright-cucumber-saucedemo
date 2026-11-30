@@ -85,5 +85,19 @@ async sortByPriceHighToLow(): Promise<void> {
 
 }
 
+// Sort products by name: A to Z
+async sortProductsByNameAtoZ(): Promise<void> {
+
+  await this.sortDropdown.selectOption('az');
+
+}
+
+// Sort products by name: Z to A
+async sortProductsByNameZtoA(): Promise<void> {
+
+  await this.sortDropdown.selectOption('za');
+
+}
+
 
 }
