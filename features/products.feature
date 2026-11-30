@@ -24,3 +24,51 @@ Feature: Product Sorting
   Scenario: Sort products by name from Z to A
     When the user sorts products by name from Z to A
     Then the products should be sorted by name from Z to A
+
+
+      @regression
+  Scenario: Add a product to the shopping cart
+    When the user adds "Sauce Labs Backpack" to the cart
+    Then the shopping cart should contain 1 items
+
+      @regression
+  Scenario: Remove a product from the shopping cart
+    When the user adds "Sauce Labs Backpack" to the cart
+    Then the shopping cart should contain 1 items
+    When the user removes "Sauce Labs Backpack" from the cart
+    Then the shopping cart should contain 0 items
+
+      @regression
+  Scenario: Add multiple products to the shopping cart
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user adds "Sauce Labs Bike Light" to the cart
+    Then the shopping cart should contain 2 items
+
+      @regression
+  Scenario: Verify multiple products in the shopping cart
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user adds "Sauce Labs Bike Light" to the cart
+    And the user opens the shopping cart
+    Then the shopping cart should contain the following products
+      | Sauce Labs Backpack   |
+      | Sauce Labs Bike Light |
+
+
+       @regression
+  Scenario: Remove a product from the shopping cart page
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user adds "Sauce Labs Bike Light" to the cart
+    And the user opens the shopping cart
+    And the user removes "Sauce Labs Backpack" from the shopping cart
+    Then the shopping cart should contain 1 items
+    And the shopping cart should contain the following products
+      | Sauce Labs Bike Light |
+
+        @regression
+  Scenario: Remove all products from the shopping cart
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user adds "Sauce Labs Bike Light" to the cart
+    And the user opens the shopping cart
+    And the user removes "Sauce Labs Backpack" from the shopping cart
+    And the user removes "Sauce Labs Bike Light" from the shopping cart
+    Then the shopping cart should be empty
