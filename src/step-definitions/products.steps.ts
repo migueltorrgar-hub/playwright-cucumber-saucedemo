@@ -443,3 +443,30 @@ Then(
 
   }
 );
+
+Then(
+  'the checkout error message should be {string}',
+  async function (this: CustomWorld, expectedMessage: string) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualMessage = await checkoutPage.getCheckoutErrorMessage();
+
+    expect(actualMessage).toBe(expectedMessage);
+
+  }
+);
+
+Then(
+  'the user should remain on the checkout information page',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualTitle = await checkoutPage.getCheckoutInformationTitle();
+
+    expect(actualTitle).toBe('Checkout: Your Information');
+
+  }
+);
+

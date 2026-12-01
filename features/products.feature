@@ -99,3 +99,34 @@ Feature: Product Sorting
     And the user continues to the order overview
     And the user finishes the checkout
     Then the order confirmation message should be displayed
+
+      @regression
+  Scenario: Checkout requires first name
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user opens the shopping cart
+    And the user proceeds to checkout
+    And the user enters customer information with first name "", last name "Pil", and postal code "03125"
+    And the user continues to the order overview
+    Then the checkout error message should be "Error: First Name is required"
+    And the user should remain on the checkout information page
+
+      @regression
+  Scenario: Checkout requires last name
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user opens the shopping cart
+    And the user proceeds to checkout
+    And the user enters customer information with first name "Paco", last name "", and postal code "03125"
+    And the user continues to the order overview
+    Then the checkout error message should be "Error: Last Name is required"
+    And the user should remain on the checkout information page
+
+      @regression
+  Scenario: Checkout requires postal code
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user opens the shopping cart
+    And the user proceeds to checkout
+    And the user enters customer information with first name "Paco", last name "Pil", and postal code ""
+    And the user continues to the order overview
+    Then the checkout error message should be "Error: Postal Code is required"
+    And the user should remain on the checkout information page
+
