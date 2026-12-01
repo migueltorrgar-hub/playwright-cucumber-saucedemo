@@ -72,3 +72,30 @@ Feature: Product Sorting
     And the user removes "Sauce Labs Backpack" from the shopping cart
     And the user removes "Sauce Labs Bike Light" from the shopping cart
     Then the shopping cart should be empty
+
+      @regression
+  Scenario: Complete checkout with two products
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user adds "Sauce Labs Bike Light" to the cart
+    And the user opens the shopping cart
+    And the user proceeds to checkout
+    And the user enters customer information with first name "Paco", last name "Pil", and postal code "03125"
+    And the user continues to the order overview
+    Then the checkout overview should be displayed
+    And the checkout should contain the following products
+      | Sauce Labs Backpack   |
+      | Sauce Labs Bike Light |
+    And the order subtotal should be 39.98
+    And the order tax should be 3.20
+    And the order total should be 43.18
+
+
+    @regression
+  Scenario: Complete a purchase successfully
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user opens the shopping cart
+    And the user proceeds to checkout
+    And the user enters customer information with first name "Paco", last name "Pil", and postal code "03125"
+    And the user continues to the order overview
+    And the user finishes the checkout
+    Then the order confirmation message should be displayed
