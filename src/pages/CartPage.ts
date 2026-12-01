@@ -6,6 +6,7 @@ export class CartPage {
   private readonly cartLink: Locator;
   private readonly cartProductNames: Locator;
   private readonly cartTitle: Locator;
+  private readonly checkoutButton: Locator;
 
   constructor(page: Page) {
 
@@ -20,6 +21,8 @@ export class CartPage {
     this.cartTitle = page.getByText('Your Cart', {
     exact: true
     });
+
+    this.checkoutButton = page.locator('[data-test="checkout"]');
 
   }
 
@@ -70,6 +73,13 @@ async removeProductFromCart(productName: string): Promise<void> {
 async getCartItemCount(): Promise<number> {
 
   return await this.page.locator('.cart_item').count();
+
+}
+
+// Proceed to checkout
+async proceedToCheckout(): Promise<void> {
+
+  await this.checkoutButton.click();
 
 }
 

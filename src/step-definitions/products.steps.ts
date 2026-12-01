@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 import { CustomWorld } from '../support/world';
 import { ProductsPage } from '../pages/ProductsPage';
 import { CartPage } from '../pages/CartPage';
+import { CheckoutPage } from '../pages/CheckoutPage';
 
 Then(
   'the products list should contain {int} products',
@@ -304,6 +305,141 @@ Then(
     const actualCount = await cartPage.getCartItemCount();
 
     expect(actualCount).toBe(0);
+
+  }
+);
+
+When(
+  'the user proceeds to checkout',
+  async function (this: CustomWorld) {
+
+    const cartPage = new CartPage(this.page);
+
+    await cartPage.proceedToCheckout();
+
+  }
+);
+
+When(
+  'the user enters customer information with first name {string}, last name {string}, and postal code {string}',
+  async function (
+    this: CustomWorld,
+    firstName: string,
+    lastName: string,
+    postalCode: string
+  ) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    await checkoutPage.fillCustomerInformation(
+      firstName,
+      lastName,
+      postalCode
+    );
+
+  }
+);
+
+When(
+  'the user continues to the order overview',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    await checkoutPage.continueCheckout();
+
+  }
+);
+
+Then(
+  'the checkout overview should be displayed',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualTitle = await checkoutPage.getOverviewTitle();
+
+    expect(actualTitle).toBe('Checkout: Overview');
+
+  }
+);
+
+Then(
+  'the checkout should contain the following products',
+  async function (this: CustomWorld, dataTable: DataTable) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualProducts = await checkoutPage.getOverviewProductNames();
+
+    const expectedProducts = dataTable
+      .raw()
+      .map(([productName]) => productName);
+
+    expect(actualProducts).toEqual(expectedProducts);
+
+  }
+);
+
+Then(
+  'the order subtotal should be {float}',
+  async function (this: CustomWorld, expectedSubtotal: number) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualSubtotal = await checkoutPage.getSubtotal();
+
+    expect(actualSubtotal).toBe(expectedSubtotal);
+
+  }
+);
+
+Then(
+  'the order tax should be {float}',
+  async function (this: CustomWorld, expectedTax: number) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualTax = await checkoutPage.getTax();
+
+    expect(actualTax).toBe(expectedTax);
+
+  }
+);
+
+Then(
+  'the order total should be {float}',
+  async function (this: CustomWorld, expectedTotal: number) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualTotal = await checkoutPage.getTotal();
+
+    expect(actualTotal).toBe(expectedTotal);
+
+  }
+);
+
+When(
+  'the user finishes the checkout',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    await checkoutPage.finishCheckout();
+
+  }
+);
+
+Then(
+  'the order confirmation message should be displayed',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.page);
+
+    const actualTitle = await checkoutPage.getConfirmationTitle();
+
+    expect(actualTitle).toBe('Thank you for your order!');
 
   }
 );
