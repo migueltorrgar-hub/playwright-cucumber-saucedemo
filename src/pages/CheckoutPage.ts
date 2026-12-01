@@ -14,6 +14,8 @@ export class CheckoutPage {
   private readonly totalLabel: Locator;
   private readonly finishButton: Locator;
   private readonly confirmationTitle: Locator;  
+  private readonly errorMessage: Locator;
+  private readonly checkoutInformationTitle: Locator;
 
   constructor(page: Page) {
 
@@ -47,6 +49,13 @@ export class CheckoutPage {
     '[data-test="complete-header"]'
     );
 
+    this.errorMessage = page.locator('[data-test="error"]');
+
+    this.checkoutInformationTitle = page.getByText(
+    'Checkout: Your Information',
+    { exact: true }
+  );
+
     }
 
   // Fill customer information
@@ -68,6 +77,28 @@ async fillCustomerInformation(
 async continueCheckout(): Promise<void> {
 
   await this.continueButton.click();
+
+}
+
+// Get checkout validation error message
+async getCheckoutErrorMessage(): Promise<string> {
+
+  await this.errorMessage.waitFor({
+    state: 'visible'
+  });
+
+  return await this.errorMessage.innerText();
+
+}
+
+// Get checkout information page title
+async getCheckoutInformationTitle(): Promise<string> {
+
+  await this.checkoutInformationTitle.waitFor({
+    state: 'visible'
+  });
+
+  return await this.checkoutInformationTitle.innerText();
 
 }
 
