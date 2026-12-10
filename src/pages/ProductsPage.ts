@@ -136,6 +136,27 @@ async removeProductFromCart(productName: string): Promise<void> {
 
 }
 
+// Get the cart action shown for a specific product
+async getProductCartAction(productName: string): Promise<string> {
+
+  const product = this.page.locator('.inventory_item').filter({
+    has: this.page.locator('.inventory_item_name', {
+      hasText: productName
+    })
+  });
+
+  const cartAction = product.getByRole('button', {
+    name: /^(Add to cart|Remove)$/
+  });
+
+  await cartAction.waitFor({
+    state: 'visible'
+  });
+
+  return await cartAction.innerText();
+
+}
+
 // Get shopping cart item count
 async getCartCount(): Promise<number> {
 

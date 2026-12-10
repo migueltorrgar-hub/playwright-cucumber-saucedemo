@@ -246,6 +246,23 @@ Then(
   }
 );
 
+Then(
+  'the product {string} should show {string} as its cart action',
+  async function (
+    this: CustomWorld,
+    productName: string,
+    expectedAction: string
+  ) {
+
+    const productsPage = new ProductsPage(this.page);
+
+    const actualAction = await productsPage.getProductCartAction(productName);
+
+    expect(actualAction).toBe(expectedAction);
+
+  }
+);
+
 When(
   'the user removes {string} from the cart',
   async function (this: CustomWorld, productName: string) {
@@ -253,6 +270,19 @@ When(
     const productsPage = new ProductsPage(this.page);
 
     await productsPage.removeProductFromCart(productName);
+
+  }
+);
+
+Then(
+  'the shopping cart counter should be hidden',
+  async function (this: CustomWorld) {
+
+    const cartPage = new CartPage(this.page);
+
+    await expect.poll(
+      () => cartPage.isCartBadgeVisible()
+    ).toBe(false);
 
   }
 );
