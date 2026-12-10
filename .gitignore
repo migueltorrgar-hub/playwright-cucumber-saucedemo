@@ -20,3 +20,9 @@ blob-report/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Playwright MCP
+.playwright-mcp/
+
+# Local MCP configuration
+.mcp.json
