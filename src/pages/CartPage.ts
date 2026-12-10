@@ -7,6 +7,7 @@ export class CartPage {
   private readonly cartProductNames: Locator;
   private readonly cartTitle: Locator;
   private readonly checkoutButton: Locator;
+  private readonly cartBadge: Locator;
 
   constructor(page: Page) {
 
@@ -23,6 +24,8 @@ export class CartPage {
     });
 
     this.checkoutButton = page.locator('[data-test="checkout"]');
+
+    this.cartBadge = page.locator('.shopping_cart_badge');
 
   }
 
@@ -73,6 +76,13 @@ async removeProductFromCart(productName: string): Promise<void> {
 async getCartItemCount(): Promise<number> {
 
   return await this.page.locator('.cart_item').count();
+
+}
+
+// Check whether the shopping cart badge is visible
+async isCartBadgeVisible(): Promise<boolean> {
+
+  return await this.cartBadge.isVisible();
 
 }
 

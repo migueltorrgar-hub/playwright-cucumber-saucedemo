@@ -16,6 +16,7 @@ export class CustomWorld extends World {
   browser!: Browser;
   context!: BrowserContext;
   page!: Page;
+  tracingStarted = false;
 
   constructor(options: IWorldOptions) {
     super(options);

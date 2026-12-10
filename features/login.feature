@@ -59,3 +59,21 @@ Feature: User Login
   Scenario: Login without password
     When the user logs in with username "standard_user" and password ""
     Then the error message should contain "Password is required"
+
+  @regression
+  Scenario: Login with a non-existent user
+    When the user logs in with username "non_existing_user" and password "secret_sauce"
+    Then the error message should contain "Username and password do not match"
+    And the user should remain on the login page
+
+  @regression
+  Scenario: Login with both fields empty
+    When the user logs in with username "" and password ""
+    Then the error message should contain "Username is required"
+    And the user should remain on the login page
+
+  @regression
+  Scenario: Login with a locked out user
+    When the user logs in with username "locked_out_user" and password "secret_sauce"
+    Then the error message should contain "Sorry, this user has been locked out"
+    And the user should remain on the login page

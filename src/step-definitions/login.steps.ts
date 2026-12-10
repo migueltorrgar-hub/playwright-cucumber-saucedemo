@@ -51,3 +51,9 @@ Then(
 
   }
 );
+
+Then('the user should remain on the login page', async function (this: CustomWorld) {
+
+  await expect(this.page).toHaveURL('https://www.saucedemo.com/');
+
+});
