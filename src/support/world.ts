@@ -25,6 +25,8 @@ export class CustomWorld extends World {
   apiResponseBody?: unknown;
   bookingId?: number;
   bookingData?: BookingData;
+  authToken?: string;
+  updatedBookingData?: BookingData;
 
   constructor(options: IWorldOptions) {
     super(options);

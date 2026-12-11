@@ -30,3 +30,12 @@ Feature: Booking API
     Then the API response status should be 200
     And the API response should contain the generated booking ID
     And the created booking should match the submitted details
+
+  Scenario: Update a booking successfully
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I update that booking with new details
+    Then the API response status should be 200
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should match the updated details
