@@ -68,7 +68,8 @@ After({ tags: '@api' }, async function (this: CustomWorld, { result }) {
     if (
       this.apiClient &&
       this.bookingId !== undefined &&
-      this.bookingData !== undefined
+      this.bookingData !== undefined &&
+      !this.bookingDeleted
     ) {
       let token = this.authToken;
 
@@ -280,6 +281,24 @@ When('I authenticate with Restful Booker', async function (this: CustomWorld) {
   }
 
   this.authToken = await getApiClient(this).authenticate(username, password);
+
+});
+
+When('I delete that booking', async function (this: CustomWorld) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to delete.');
+  }
+
+  if (!this.authToken) {
+    throw new Error('No authentication token is available to delete the booking.');
+  }
+
+  this.apiResponse = await getApiClient(this).deleteBooking(
+    this.bookingId,
+    this.authToken
+  );
+  this.bookingDeleted = this.apiResponse.status() === 201;
 
 });
 

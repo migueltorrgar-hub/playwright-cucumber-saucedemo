@@ -27,6 +27,7 @@ export class CustomWorld extends World {
   bookingData?: BookingData;
   authToken?: string;
   updatedBookingData?: BookingData;
+  bookingDeleted = false;
 
   constructor(options: IWorldOptions) {
     super(options);
