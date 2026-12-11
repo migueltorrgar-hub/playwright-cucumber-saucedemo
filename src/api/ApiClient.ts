@@ -31,6 +31,22 @@ export class ApiClient {
 
   }
 
+  // Update a booking
+  async updateBooking(
+    bookingId: number,
+    bookingData: BookingData,
+    token: string
+  ): Promise<APIResponse> {
+
+    return await this.apiContext.put(`/booking/${bookingId}`, {
+      data: bookingData,
+      headers: {
+        Cookie: `token=${token}`
+      }
+    });
+
+  }
+
   // Authenticate with Restful Booker
   async authenticate(username: string, password: string): Promise<string> {
 

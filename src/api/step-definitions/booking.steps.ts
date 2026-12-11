@@ -70,51 +70,53 @@ After({ tags: '@api' }, async function (this: CustomWorld, { result }) {
       this.bookingId !== undefined &&
       this.bookingData !== undefined
     ) {
-      const username = process.env.RESTFUL_BOOKER_USERNAME;
-      const password = process.env.RESTFUL_BOOKER_PASSWORD;
+      let token = this.authToken;
 
-      if (!username || !password) {
-        cleanupFailures.push({
-          stage: 'authentication',
-          message: 'Cleanup credentials are not configured.',
-          cause: new Error(
-            'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD are required.'
-          )
-        });
-      } else {
-        let token: string | undefined;
+      if (!token) {
+        const username = process.env.RESTFUL_BOOKER_USERNAME;
+        const password = process.env.RESTFUL_BOOKER_PASSWORD;
 
-        try {
-          token = await this.apiClient.authenticate(username, password);
-        } catch (error) {
+        if (!username || !password) {
           cleanupFailures.push({
             stage: 'authentication',
-            message: 'Authentication failed while cleaning up the test booking.',
-            cause: error
+            message: 'Cleanup credentials are not configured.',
+            cause: new Error(
+              'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD are required.'
+            )
           });
-        }
-
-        if (token) {
+        } else {
           try {
-            const deleteResponse = await this.apiClient.deleteBooking(
-              this.bookingId,
-              token
-            );
-
-            if (deleteResponse.status() !== 201) {
-              cleanupFailures.push({
-                stage: 'DELETE',
-                message: `Deleting the test booking failed with status ${deleteResponse.status()}.`,
-                cause: new Error(`Unexpected DELETE status ${deleteResponse.status()}.`)
-              });
-            }
+            token = await this.apiClient.authenticate(username, password);
           } catch (error) {
             cleanupFailures.push({
-              stage: 'DELETE',
-              message: 'The test booking could not be deleted.',
+              stage: 'authentication',
+              message: 'Authentication failed while cleaning up the test booking.',
               cause: error
             });
           }
+        }
+      }
+
+      if (token) {
+        try {
+          const deleteResponse = await this.apiClient.deleteBooking(
+            this.bookingId,
+            token
+          );
+
+          if (deleteResponse.status() !== 201) {
+            cleanupFailures.push({
+              stage: 'DELETE',
+              message: `Deleting the test booking failed with status ${deleteResponse.status()}.`,
+              cause: new Error(`Unexpected DELETE status ${deleteResponse.status()}.`)
+            });
+          }
+        } catch (error) {
+          cleanupFailures.push({
+            stage: 'DELETE',
+            message: 'The test booking could not be deleted.',
+            cause: error
+          });
         }
       }
     }
@@ -266,6 +268,52 @@ When('I create a booking with valid details', async function (this: CustomWorld)
 
 });
 
+When('I authenticate with Restful Booker', async function (this: CustomWorld) {
+
+  const username = process.env.RESTFUL_BOOKER_USERNAME;
+  const password = process.env.RESTFUL_BOOKER_PASSWORD;
+
+  if (!username || !password) {
+    throw new Error(
+      'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD must be configured before authentication.'
+    );
+  }
+
+  this.authToken = await getApiClient(this).authenticate(username, password);
+
+});
+
+When('I update that booking with new details', async function (this: CustomWorld) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to update.');
+  }
+
+  if (!this.authToken) {
+    throw new Error('No authentication token is available to update the booking.');
+  }
+
+  const updatedBookingData: BookingData = {
+    firstname: 'Updated',
+    lastname: 'Booking',
+    totalprice: 250,
+    depositpaid: false,
+    bookingdates: {
+      checkin: '2026-02-01',
+      checkout: '2026-02-05'
+    },
+    additionalneeds: 'Dinner'
+  };
+
+  this.updatedBookingData = updatedBookingData;
+  this.apiResponse = await getApiClient(this).updateBooking(
+    this.bookingId,
+    updatedBookingData,
+    this.authToken
+  );
+
+});
+
 Then('the API response should contain the generated booking ID', async function (
   this: CustomWorld
 ) {
@@ -297,5 +345,18 @@ Then('the created booking should match the submitted details', async function (
 
   expect(this.bookingData).toBeDefined();
   expect(responseBody.booking).toEqual(this.bookingData);
+
+});
+
+Then('the retrieved booking should match the updated details', async function (
+  this: CustomWorld
+) {
+
+  if (!this.updatedBookingData) {
+    throw new Error('No updated booking details are available for comparison.');
+  }
+
+  const booking = await getApiResponse(this).json();
+  expect(booking).toEqual(this.updatedBookingData);
 
 });
