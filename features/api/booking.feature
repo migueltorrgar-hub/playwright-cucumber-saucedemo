@@ -24,3 +24,9 @@ Feature: Booking API
   Scenario: Retrieve a booking with a non-existent ID
     When I send a GET request using a non-existent booking ID
     Then the API response status should be 404
+
+  Scenario: Create a booking successfully
+    When I create a booking with valid details
+    Then the API response status should be 200
+    And the API response should contain the generated booking ID
+    And the created booking should match the submitted details

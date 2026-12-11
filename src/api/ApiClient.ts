@@ -1,5 +1,6 @@
 
 import { APIRequestContext, APIResponse, request } from 'playwright';
+import { BookingData } from './types';
 
 export class ApiClient {
 
@@ -18,6 +19,57 @@ export class ApiClient {
   async getBookingIds(): Promise<APIResponse> {
 
     return await this.apiContext.get('/booking');
+
+  }
+
+  // Create a booking
+  async createBooking(bookingData: BookingData): Promise<APIResponse> {
+
+    return await this.apiContext.post('/booking', {
+      data: bookingData
+    });
+
+  }
+
+  // Authenticate with Restful Booker
+  async authenticate(username: string, password: string): Promise<string> {
+
+    const response = await this.apiContext.post('/auth', {
+      data: {
+        username,
+        password
+      }
+    });
+
+    if (response.status() !== 200) {
+      throw new Error(
+        `Restful Booker authentication failed with status ${response.status()}.`
+      );
+    }
+
+    const body: unknown = await response.json();
+
+    if (
+      typeof body !== 'object' ||
+      body === null ||
+      !('token' in body) ||
+      typeof body.token !== 'string'
+    ) {
+      throw new Error('Restful Booker authentication response did not contain a token.');
+    }
+
+    return body.token;
+
+  }
+
+  // Delete a booking for scenario cleanup
+  async deleteBooking(bookingId: number, token: string): Promise<APIResponse> {
+
+    return await this.apiContext.delete(`/booking/${bookingId}`, {
+      headers: {
+        Cookie: `token=${token}`
+      }
+    });
 
   }
 

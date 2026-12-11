@@ -8,8 +8,11 @@ import {
 import {
   Browser,
   BrowserContext,
-  Page
+  Page,
+  APIResponse
 } from 'playwright';
+import { ApiClient } from '../api/ApiClient';
+import { BookingData } from '../api/types';
 
 export class CustomWorld extends World {
 
@@ -17,6 +20,11 @@ export class CustomWorld extends World {
   context!: BrowserContext;
   page!: Page;
   tracingStarted = false;
+  apiClient?: ApiClient;
+  apiResponse?: APIResponse;
+  apiResponseBody?: unknown;
+  bookingId?: number;
+  bookingData?: BookingData;
 
   constructor(options: IWorldOptions) {
     super(options);
