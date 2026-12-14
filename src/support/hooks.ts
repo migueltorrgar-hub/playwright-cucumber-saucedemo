@@ -15,17 +15,19 @@ import { CustomWorld } from './world';
 setDefaultTimeout(30_000);
 
 // Runs before each scenario
-Before(async function (this: CustomWorld, { pickle }) {
+Before({ tags: 'not @api' }, async function (this: CustomWorld, { pickle }) {
 
   // Launch Chromium
-  this.browser = await chromium.launch({
+  const browser = await chromium.launch({
     headless: true
   });
+  this.browser = browser;
 
   // Create a new browser context
-  this.context = await this.browser.newContext();
+  const context = await browser.newContext();
+  this.context = context;
 
-  await this.context.tracing.start({
+  await context.tracing.start({
     title: pickle.name,
     screenshots: true,
     snapshots: true,
@@ -34,12 +36,12 @@ Before(async function (this: CustomWorld, { pickle }) {
   this.tracingStarted = true;
 
   // Open a new page
-  this.page = await this.context.newPage();
+  this.page = await context.newPage();
 
 });
 
 // Runs after each scenario
-After(async function (this: CustomWorld, { pickle, result }) {
+After({ tags: 'not @api' }, async function (this: CustomWorld, { pickle, result }) {
   const failed =
     result?.status !== Status.PASSED &&
     result?.status !== Status.SKIPPED;
@@ -50,14 +52,16 @@ After(async function (this: CustomWorld, { pickle, result }) {
   const evidencePrefix = `${scenarioSlug}-${pickle.id}`;
   const evidenceDirectory = resolve('test-results', 'failure-evidence');
   const evidenceErrors: unknown[] = [];
+  const page = this.page;
+  const context = this.context;
 
   try {
-    if (failed && this.page) {
+    if (failed && page) {
       try {
         await mkdir(evidenceDirectory, { recursive: true });
 
         const screenshotPath = join(evidenceDirectory, `${evidencePrefix}.png`);
-        const screenshot = await this.page.screenshot({
+        const screenshot = await page.screenshot({
           path: screenshotPath,
           fullPage: true
         });
@@ -71,13 +75,13 @@ After(async function (this: CustomWorld, { pickle, result }) {
       }
     }
 
-    if (this.context && this.tracingStarted) {
+    if (context && this.tracingStarted) {
       try {
         if (failed) {
           await mkdir(evidenceDirectory, { recursive: true });
 
           const tracePath = join(evidenceDirectory, `${evidencePrefix}.zip`);
-          await this.context.tracing.stop({ path: tracePath });
+          await context.tracing.stop({ path: tracePath });
           this.tracingStarted = false;
 
           await this.attach(await readFile(tracePath), {
@@ -85,7 +89,7 @@ After(async function (this: CustomWorld, { pickle, result }) {
             fileName: basename(tracePath)
           });
         } else {
-          await this.context.tracing.stop();
+          await context.tracing.stop();
           this.tracingStarted = false;
         }
       } catch (error) {
@@ -94,12 +98,13 @@ After(async function (this: CustomWorld, { pickle, result }) {
     }
   } finally {
     try {
-      if (this.context) {
-        await this.context.close();
+      if (context) {
+        await context.close();
       }
     } finally {
-      if (this.browser) {
-        await this.browser.close();
+      const browser = this.browser;
+      if (browser) {
+        await browser.close();
       }
     }
   }

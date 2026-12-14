@@ -7,10 +7,10 @@ export class ApiClient {
   private apiContext!: APIRequestContext;
 
   // Initialize API request context
-  async initialize(): Promise<void> {
+  async initialize(baseUrl: string): Promise<void> {
 
     this.apiContext = await request.newContext({
-      baseURL: 'https://restful-booker.herokuapp.com'
+      baseURL: baseUrl
     });
 
   }

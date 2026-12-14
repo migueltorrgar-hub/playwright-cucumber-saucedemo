@@ -5,7 +5,15 @@ import { randomInt } from 'node:crypto';
 import { ApiClient } from '../ApiClient';
 import { expect } from 'playwright/test';
 import { CustomWorld } from '../../support/world';
-import { BookingData } from '../types';
+import {
+  BookingDataFactory,
+  createFutureBookingDates
+} from '../../test-data/booking.factory';
+import {
+  getRestfulBookerConfig,
+  getRestfulBookerCredentials,
+  RestfulBookerCredentials
+} from '../../config/test-config';
 
 function getApiClient(world: CustomWorld): ApiClient {
 
@@ -27,17 +35,6 @@ function getApiResponse(world: CustomWorld): APIResponse {
 
 }
 
-function hasBookingId(body: unknown): body is { bookingid: number } {
-
-  return (
-    typeof body === 'object' &&
-    body !== null &&
-    'bookingid' in body &&
-    typeof body.bookingid === 'number'
-  );
-
-}
-
 function hasValidBookingId(body: unknown): body is { bookingid: number } {
 
   return (
@@ -56,7 +53,7 @@ function isCreatedBookingResponse(
 ): body is { bookingid: number; booking: unknown } {
 
   return (
-    hasBookingId(body) &&
+    hasValidBookingId(body) &&
     'booking' in body
   );
 
@@ -88,8 +85,9 @@ async function selectNonexistentBookingId(world: CustomWorld): Promise<void> {
 
 Before({ tags: '@api' }, async function (this: CustomWorld) {
 
+  const { baseUrl } = getRestfulBookerConfig();
   const apiClient = new ApiClient();
-  await apiClient.initialize();
+  await apiClient.initialize(baseUrl);
   this.apiClient = apiClient;
 
 });
@@ -112,20 +110,24 @@ After({ tags: '@api' }, async function (this: CustomWorld, { result }) {
       let token = this.authToken;
 
       if (!token) {
-        const username = process.env.RESTFUL_BOOKER_USERNAME;
-        const password = process.env.RESTFUL_BOOKER_PASSWORD;
+        let credentials: RestfulBookerCredentials | undefined;
 
-        if (!username || !password) {
+        try {
+          credentials = getRestfulBookerCredentials();
+        } catch (error) {
           cleanupFailures.push({
             stage: 'authentication',
             message: 'Cleanup credentials are not configured.',
-            cause: new Error(
-              'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD are required.'
-            )
+            cause: error
           });
-        } else {
+        }
+
+        if (credentials) {
           try {
-            token = await this.apiClient.authenticate(username, password);
+            token = await this.apiClient.authenticate(
+              credentials.username,
+              credentials.password
+            );
           } catch (error) {
             cleanupFailures.push({
               stage: 'authentication',
@@ -280,32 +282,15 @@ When('I select and verify a non-existent booking ID', async function (this: Cust
 
 When('I create a booking with valid details', async function (this: CustomWorld) {
 
-  if (
-    !process.env.RESTFUL_BOOKER_USERNAME ||
-    !process.env.RESTFUL_BOOKER_PASSWORD
-  ) {
-    throw new Error(
-      'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD must be configured before creating a test booking.'
-    );
-  }
+  getRestfulBookerCredentials();
 
-  const bookingData: BookingData = {
-    firstname: 'API',
-    lastname: 'Test',
-    totalprice: 150,
-    depositpaid: true,
-    bookingdates: {
-      checkin: '2026-01-01',
-      checkout: '2026-01-05'
-    },
-    additionalneeds: 'Breakfast'
-  };
+  const bookingData = BookingDataFactory.createUnique();
 
   this.bookingData = bookingData;
   this.apiResponse = await getApiClient(this).createBooking(bookingData);
   this.apiResponseBody = await this.apiResponse.json();
 
-  if (hasBookingId(this.apiResponseBody)) {
+  if (hasValidBookingId(this.apiResponseBody)) {
     this.bookingId = this.apiResponseBody.bookingid;
     this.bookingCreated = true;
   }
@@ -314,14 +299,7 @@ When('I create a booking with valid details', async function (this: CustomWorld)
 
 When('I create a booking with invalid details', async function (this: CustomWorld) {
 
-  if (
-    !process.env.RESTFUL_BOOKER_USERNAME ||
-    !process.env.RESTFUL_BOOKER_PASSWORD
-  ) {
-    throw new Error(
-      'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD must be configured so unexpected booking creation can be cleaned up.'
-    );
-  }
+  getRestfulBookerCredentials();
 
   this.apiResponse = await getApiClient(this).createBookingWithInvalidData({});
 
@@ -356,14 +334,7 @@ When('I create a booking with invalid details', async function (this: CustomWorl
 
 When('I authenticate with Restful Booker', async function (this: CustomWorld) {
 
-  const username = process.env.RESTFUL_BOOKER_USERNAME;
-  const password = process.env.RESTFUL_BOOKER_PASSWORD;
-
-  if (!username || !password) {
-    throw new Error(
-      'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD must be configured before authentication.'
-    );
-  }
+  const { username, password } = getRestfulBookerCredentials();
 
   this.authToken = await getApiClient(this).authenticate(username, password);
 
@@ -424,17 +395,14 @@ When('I update that booking with new details', async function (this: CustomWorld
     throw new Error('No authentication token is available to update the booking.');
   }
 
-  const updatedBookingData: BookingData = {
+  const updatedBookingData = BookingDataFactory.create({
     firstname: 'Updated',
     lastname: 'Booking',
     totalprice: 250,
     depositpaid: false,
-    bookingdates: {
-      checkin: '2026-02-01',
-      checkout: '2026-02-05'
-    },
+    bookingdates: createFutureBookingDates(60),
     additionalneeds: 'Dinner'
-  };
+  });
 
   this.updatedBookingData = updatedBookingData;
   this.apiResponse = await getApiClient(this).updateBooking(

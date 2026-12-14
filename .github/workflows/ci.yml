@@ -104,3 +104,39 @@ jobs:
           name: regression-test-report
           path: reports/cucumber-report.html
           if-no-files-found: warn
+
+  api:
+    name: API Testing
+    if: ${{ github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Run API Tests
+        run: npm run test:api
+        env:
+          RESTFUL_BOOKER_USERNAME: ${{ secrets.RESTFUL_BOOKER_USERNAME }}
+          RESTFUL_BOOKER_PASSWORD: ${{ secrets.RESTFUL_BOOKER_PASSWORD }}
+          CI: true
+
+      - name: Upload API Test Report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: api-test-report
+          path: reports/cucumber-report.html
+          if-no-files-found: warn
