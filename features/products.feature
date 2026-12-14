@@ -79,7 +79,7 @@ Feature: Product Sorting
     And the user adds "Sauce Labs Bike Light" to the cart
     And the user opens the shopping cart
     And the user proceeds to checkout
-    And the user enters customer information with first name "Paco", last name "Pil", and postal code "03125"
+    And the user enters valid customer information
     And the user continues to the order overview
     Then the checkout overview should be displayed
     And the checkout should contain the following products
@@ -95,7 +95,7 @@ Feature: Product Sorting
     When the user adds "Sauce Labs Backpack" to the cart
     And the user opens the shopping cart
     And the user proceeds to checkout
-    And the user enters customer information with first name "Paco", last name "Pil", and postal code "03125"
+    And the user enters valid customer information
     And the user continues to the order overview
     And the user finishes the checkout
     Then the order confirmation message should be displayed

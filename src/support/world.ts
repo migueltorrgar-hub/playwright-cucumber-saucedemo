@@ -16,9 +16,9 @@ import { BookingData } from '../api/types';
 
 export class CustomWorld extends World {
 
-  browser!: Browser;
-  context!: BrowserContext;
-  page!: Page;
+  browser?: Browser;
+  context?: BrowserContext;
+  page?: Page;
   tracingStarted = false;
   apiClient?: ApiClient;
   apiResponse?: APIResponse;
@@ -32,6 +32,13 @@ export class CustomWorld extends World {
 
   constructor(options: IWorldOptions) {
     super(options);
+  }
+
+  requirePage(): Page {
+    if (!this.page) {
+      throw new Error('Browser page is not initialized for this scenario.');
+    }
+    return this.page;
   }
 }
 

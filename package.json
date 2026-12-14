@@ -5,8 +5,10 @@
   "main": "index.js",
   "scripts": {
      "test": "cucumber-js",
-    "test:smoke": "cucumber-js --tags @smoke",
-    "test:regression": "cucumber-js --tags @regression"
+    "test:api": "cucumber-js --tags @api",
+    "test:factories": "playwright test tests/test-data/factories.spec.ts",
+    "test:smoke": "cucumber-js --tags \"@smoke and not @api\"",
+    "test:regression": "cucumber-js --tags \"@regression and not @api\""
   },
   "keywords": [],
   "type": "commonjs",

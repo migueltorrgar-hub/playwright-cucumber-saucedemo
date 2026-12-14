@@ -1,5 +1,6 @@
 
 import { Page, Locator } from 'playwright';
+import { getUiTestConfig } from '../config/test-config';
 
 export class LoginPage {
 
@@ -24,7 +25,7 @@ export class LoginPage {
 
   // Navigate to login page
   async navigate(): Promise<void> {
-    await this.page.goto('https://www.saucedemo.com/');
+    await this.page.goto(getUiTestConfig().baseUrl);
   }
 
   // Login action
