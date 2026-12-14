@@ -1,6 +1,7 @@
 
 import { When, Then, Before, After, Status } from '@cucumber/cucumber';
 import { APIResponse } from 'playwright';
+import { randomInt } from 'node:crypto';
 import { ApiClient } from '../ApiClient';
 import { expect } from 'playwright/test';
 import { CustomWorld } from '../../support/world';
@@ -37,6 +38,19 @@ function hasBookingId(body: unknown): body is { bookingid: number } {
 
 }
 
+function hasValidBookingId(body: unknown): body is { bookingid: number } {
+
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'bookingid' in body &&
+    typeof body.bookingid === 'number' &&
+    Number.isSafeInteger(body.bookingid) &&
+    body.bookingid > 0
+  );
+
+}
+
 function isCreatedBookingResponse(
   body: unknown
 ): body is { bookingid: number; booking: unknown } {
@@ -45,6 +59,30 @@ function isCreatedBookingResponse(
     hasBookingId(body) &&
     'booking' in body
   );
+
+}
+
+async function selectNonexistentBookingId(world: CustomWorld): Promise<void> {
+
+  const apiClient = getApiClient(world);
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const bookingId = randomInt(1_000_000_000, 2_000_000_000);
+    const response = await apiClient.getBooking(bookingId);
+
+    if (response.status() === 404) {
+      world.bookingId = bookingId;
+      return;
+    }
+
+    if (response.status() !== 200) {
+      throw new Error(
+        `Could not verify booking ID ${bookingId} is absent; GET returned ${response.status()}.`
+      );
+    }
+  }
+
+  throw new Error('Could not find an unused booking ID after five GET checks.');
 
 }
 
@@ -67,8 +105,8 @@ After({ tags: '@api' }, async function (this: CustomWorld, { result }) {
   try {
     if (
       this.apiClient &&
+      this.bookingCreated &&
       this.bookingId !== undefined &&
-      this.bookingData !== undefined &&
       !this.bookingDeleted
     ) {
       let token = this.authToken;
@@ -236,6 +274,10 @@ When('I send a GET request using a non-existent booking ID', async function (thi
   this.apiResponse = await getApiClient(this).getInvalidBooking();
 });
 
+When('I select and verify a non-existent booking ID', async function (this: CustomWorld) {
+  await selectNonexistentBookingId(this);
+});
+
 When('I create a booking with valid details', async function (this: CustomWorld) {
 
   if (
@@ -265,6 +307,49 @@ When('I create a booking with valid details', async function (this: CustomWorld)
 
   if (hasBookingId(this.apiResponseBody)) {
     this.bookingId = this.apiResponseBody.bookingid;
+    this.bookingCreated = true;
+  }
+
+});
+
+When('I create a booking with invalid details', async function (this: CustomWorld) {
+
+  if (
+    !process.env.RESTFUL_BOOKER_USERNAME ||
+    !process.env.RESTFUL_BOOKER_PASSWORD
+  ) {
+    throw new Error(
+      'RESTFUL_BOOKER_USERNAME and RESTFUL_BOOKER_PASSWORD must be configured so unexpected booking creation can be cleaned up.'
+    );
+  }
+
+  this.apiResponse = await getApiClient(this).createBookingWithInvalidData({});
+
+  const responseBody = await this.apiResponse.text();
+
+  if (responseBody.length > 0) {
+    try {
+      this.apiResponseBody = JSON.parse(responseBody);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) {
+        throw error;
+      }
+    }
+  }
+
+  if (hasValidBookingId(this.apiResponseBody)) {
+    this.bookingId = this.apiResponseBody.bookingid;
+    this.bookingCreated = true;
+  }
+
+  if (
+    this.apiResponse.status() >= 200 &&
+    this.apiResponse.status() < 300 &&
+    !this.bookingCreated
+  ) {
+    throw new Error(
+      'Invalid booking data unexpectedly created a booking, but the response did not contain a booking ID for cleanup.'
+    );
   }
 
 });
@@ -281,6 +366,33 @@ When('I authenticate with Restful Booker', async function (this: CustomWorld) {
   }
 
   this.authToken = await getApiClient(this).authenticate(username, password);
+
+});
+
+When('I authenticate with invalid Restful Booker credentials', async function (this: CustomWorld) {
+
+  this.apiResponse = await getApiClient(this).authenticateResponse(
+    'invalid-user',
+    'invalid-password'
+  );
+
+});
+
+Then('the authentication response should report bad credentials', async function (
+  this: CustomWorld
+) {
+
+  const body: unknown = await getApiResponse(this).json();
+
+  if (
+    typeof body !== 'object' ||
+    body === null ||
+    !('reason' in body)
+  ) {
+    throw new Error('The authentication response did not contain a reason.');
+  }
+
+  expect(body.reason).toBe('Bad credentials');
 
 });
 

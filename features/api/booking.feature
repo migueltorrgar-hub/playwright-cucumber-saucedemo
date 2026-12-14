@@ -25,6 +25,27 @@ Feature: Booking API
     When I send a GET request using a non-existent booking ID
     Then the API response status should be 404
 
+  Scenario: Update a booking with a non-existent ID
+    When I authenticate with Restful Booker
+    And I select and verify a non-existent booking ID
+    And I update that booking with new details
+    Then the API response status should be 405
+
+  Scenario: Delete a booking with a non-existent ID
+    When I authenticate with Restful Booker
+    And I select and verify a non-existent booking ID
+    And I delete that booking
+    Then the API response status should be 405
+
+  Scenario: Authenticate with invalid credentials
+    When I authenticate with invalid Restful Booker credentials
+    Then the API response status should be 200
+    And the authentication response should report bad credentials
+
+  Scenario: Reject a booking with invalid data
+    When I create a booking with invalid details
+    Then the API response status should be 500
+
   Scenario: Create a booking successfully
     When I create a booking with valid details
     Then the API response status should be 200

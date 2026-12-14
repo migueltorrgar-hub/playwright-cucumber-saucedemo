@@ -31,6 +31,17 @@ export class ApiClient {
 
   }
 
+  // Create a booking with potentially invalid data
+  async createBookingWithInvalidData(
+    bookingData: Partial<BookingData>
+  ): Promise<APIResponse> {
+
+    return await this.apiContext.post('/booking', {
+      data: bookingData
+    });
+
+  }
+
   // Update a booking
   async updateBooking(
     bookingId: number,
@@ -50,12 +61,7 @@ export class ApiClient {
   // Authenticate with Restful Booker
   async authenticate(username: string, password: string): Promise<string> {
 
-    const response = await this.apiContext.post('/auth', {
-      data: {
-        username,
-        password
-      }
-    });
+    const response = await this.authenticateResponse(username, password);
 
     if (response.status() !== 200) {
       throw new Error(
@@ -75,6 +81,21 @@ export class ApiClient {
     }
 
     return body.token;
+
+  }
+
+  // Authenticate and expose the raw response for negative authentication tests
+  async authenticateResponse(
+    username: string,
+    password: string
+  ): Promise<APIResponse> {
+
+    return await this.apiContext.post('/auth', {
+      data: {
+        username,
+        password
+      }
+    });
 
   }
 
