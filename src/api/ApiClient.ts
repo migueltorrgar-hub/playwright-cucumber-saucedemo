@@ -46,14 +46,12 @@ export class ApiClient {
   async updateBooking(
     bookingId: number,
     bookingData: BookingData,
-    token: string
+    token?: string
   ): Promise<APIResponse> {
 
     return await this.apiContext.put(`/booking/${bookingId}`, {
       data: bookingData,
-      headers: {
-        Cookie: `token=${token}`
-      }
+      ...this.bookingAuthOptions(token)
     });
 
   }
@@ -100,13 +98,12 @@ export class ApiClient {
   }
 
   // Delete a booking for scenario cleanup
-  async deleteBooking(bookingId: number, token: string): Promise<APIResponse> {
+  async deleteBooking(bookingId: number, token?: string): Promise<APIResponse> {
 
-    return await this.apiContext.delete(`/booking/${bookingId}`, {
-      headers: {
-        Cookie: `token=${token}`
-      }
-    });
+    return await this.apiContext.delete(
+      `/booking/${bookingId}`,
+      this.bookingAuthOptions(token)
+    );
 
   }
 
@@ -125,6 +122,16 @@ export class ApiClient {
   // Get a booking using an invalid ID
   async getInvalidBooking(): Promise<APIResponse> {
   return await this.apiContext.get('/booking/999999999');
+  }
+
+  private bookingAuthOptions(token?: string): { headers: { Cookie: string } } {
+
+    return {
+      headers: {
+        Cookie: token === undefined ? '' : `token=${token}`
+      }
+    };
+
   }
 
 }

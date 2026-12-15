@@ -385,6 +385,82 @@ When('I delete that booking', async function (this: CustomWorld) {
 
 });
 
+When('I attempt to update that booking without an authentication token', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to update.');
+  }
+
+  const attemptedBookingData = BookingDataFactory.create({
+    firstname: 'Unauthorized',
+    lastname: 'Update',
+    totalprice: 999,
+    depositpaid: false,
+    bookingdates: createFutureBookingDates(60),
+    additionalneeds: 'Unauthorized update attempt'
+  });
+
+  this.apiResponse = await getApiClient(this).updateBooking(
+    this.bookingId,
+    attemptedBookingData
+  );
+
+});
+
+When('I attempt to update that booking with an invalid authentication token', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to update.');
+  }
+
+  const attemptedBookingData = BookingDataFactory.create({
+    firstname: 'Unauthorized',
+    lastname: 'Update',
+    totalprice: 999,
+    depositpaid: false,
+    bookingdates: createFutureBookingDates(60),
+    additionalneeds: 'Unauthorized update attempt'
+  });
+
+  this.apiResponse = await getApiClient(this).updateBooking(
+    this.bookingId,
+    attemptedBookingData,
+    'invalid-phase-one-token'
+  );
+
+});
+
+When('I attempt to delete that booking without an authentication token', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to delete.');
+  }
+
+  this.apiResponse = await getApiClient(this).deleteBooking(this.bookingId);
+
+});
+
+When('I attempt to delete that booking with an invalid authentication token', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to delete.');
+  }
+
+  this.apiResponse = await getApiClient(this).deleteBooking(
+    this.bookingId,
+    'invalid-phase-one-token'
+  );
+
+});
+
 When('I update that booking with new details', async function (this: CustomWorld) {
 
   if (this.bookingId === undefined) {
@@ -457,5 +533,25 @@ Then('the retrieved booking should match the updated details', async function (
 
   const booking = await getApiResponse(this).json();
   expect(booking).toEqual(this.updatedBookingData);
+
+});
+
+Then('the unauthorized response should report forbidden', async function (
+  this: CustomWorld
+) {
+
+  expect(await getApiResponse(this).text()).toBe('Forbidden');
+
+});
+
+Then('the retrieved booking should match its original details', async function (
+  this: CustomWorld
+) {
+
+  if (!this.bookingData) {
+    throw new Error('No original booking details are available for comparison.');
+  }
+
+  expect(await getApiResponse(this).json()).toEqual(this.bookingData);
 
 });
