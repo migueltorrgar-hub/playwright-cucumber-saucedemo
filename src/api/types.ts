@@ -13,3 +13,18 @@ export interface BookingData {
 }
 
 export type BookingPatchData = Partial<BookingData>;
+
+export interface BookingIdEntry {
+  bookingid: number;
+}
+
+export type BookingDetailResponse = BookingData;
+
+export interface BookingCreationResponse {
+  bookingid: number;
+  booking: BookingDetailResponse;
+}
+
+export interface AuthenticationResponse {
+  token: string;
+}

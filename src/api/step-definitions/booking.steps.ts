@@ -14,6 +14,13 @@ import {
   getRestfulBookerCredentials,
   RestfulBookerCredentials
 } from '../../config/test-config';
+import {
+  isAuthenticationResponse,
+  isBookingCreationResponse,
+  isBookingData,
+  isBookingIdEntry,
+  isBookingIdList
+} from '../response-validators';
 
 function getApiClient(world: CustomWorld): ApiClient {
 
@@ -35,27 +42,39 @@ function getApiResponse(world: CustomWorld): APIResponse {
 
 }
 
-function hasValidBookingId(body: unknown): body is { bookingid: number } {
+async function getBookingIdList(world: CustomWorld) {
 
-  return (
-    typeof body === 'object' &&
-    body !== null &&
-    'bookingid' in body &&
-    typeof body.bookingid === 'number' &&
-    Number.isSafeInteger(body.bookingid) &&
-    body.bookingid > 0
-  );
+  const responseBody: unknown = await getApiResponse(world).json();
+
+  if (!isBookingIdList(responseBody)) {
+    throw new Error('The booking ID response did not contain a valid booking ID list.');
+  }
+
+  return responseBody;
 
 }
 
-function isCreatedBookingResponse(
-  body: unknown
-): body is { bookingid: number; booking: unknown } {
+async function getBookingResponseData(world: CustomWorld) {
 
-  return (
-    hasValidBookingId(body) &&
-    'booking' in body
-  );
+  const responseBody: unknown = await getApiResponse(world).json();
+
+  if (!isBookingData(responseBody)) {
+    throw new Error('The booking response did not contain valid booking data.');
+  }
+
+  return responseBody;
+
+}
+
+function getBookingCreationResponse(world: CustomWorld) {
+
+  const responseBody = world.apiResponseBody;
+
+  if (!isBookingCreationResponse(responseBody)) {
+    throw new Error('The create-booking response did not contain valid booking details.');
+  }
+
+  return responseBody;
 
 }
 
@@ -217,18 +236,8 @@ Then('the API response status should be {int}', async function (
 // Validate booking IDs
 Then('the API response should contain booking IDs', async function (this: CustomWorld) {
 
-  const bookingIds = await getApiResponse(this).json();
-
-  expect(Array.isArray(bookingIds)).toBe(true);
+  const bookingIds = await getBookingIdList(this);
   expect(bookingIds.length).toBeGreaterThan(0);
-
-  for (const booking of bookingIds) {
-
-    expect(booking).toHaveProperty('bookingid');
-    expect(typeof booking.bookingid).toBe('number');
-    expect(booking.bookingid).toBeGreaterThan(0);
-
-  }
 
 });
 
@@ -242,11 +251,14 @@ Then('the API response content type should be JSON', async function (this: Custo
 
 // Select the first booking ID
 When('I select the first booking ID', async function (this: CustomWorld) {
-  const bookingIds = await getApiResponse(this).json();
+  const bookingIds = await getBookingIdList(this);
+  const [firstBooking] = bookingIds;
 
-  this.bookingId = bookingIds[0].bookingid;
+  if (!firstBooking) {
+    throw new Error('The booking ID response did not contain any bookings.');
+  }
 
-  expect(this.bookingId).toBeGreaterThan(0);
+  this.bookingId = firstBooking.bookingid;
 });
 
 // Retrieve a booking by ID
@@ -262,13 +274,7 @@ When('I send a GET request to retrieve that booking', async function (this: Cust
 
 // Validate booking details
 Then('the booking response should contain booking details', async function (this: CustomWorld) {
-  const booking = await getApiResponse(this).json();
-
-  expect(booking).toHaveProperty('firstname');
-  expect(booking).toHaveProperty('lastname');
-  expect(booking).toHaveProperty('totalprice');
-  expect(booking).toHaveProperty('depositpaid');
-  expect(booking).toHaveProperty('bookingdates');
+  await getBookingResponseData(this);
 });
 
 // Send GET request using a non-existent booking ID
@@ -290,7 +296,7 @@ When('I create a booking with valid details', async function (this: CustomWorld)
   this.apiResponse = await getApiClient(this).createBooking(bookingData);
   this.apiResponseBody = await this.apiResponse.json();
 
-  if (hasValidBookingId(this.apiResponseBody)) {
+  if (isBookingIdEntry(this.apiResponseBody)) {
     this.bookingId = this.apiResponseBody.bookingid;
     this.bookingCreated = true;
   }
@@ -315,7 +321,7 @@ When('I create a booking with invalid details', async function (this: CustomWorl
     }
   }
 
-  if (hasValidBookingId(this.apiResponseBody)) {
+  if (isBookingIdEntry(this.apiResponseBody)) {
     this.bookingId = this.apiResponseBody.bookingid;
     this.bookingCreated = true;
   }
@@ -335,8 +341,17 @@ When('I create a booking with invalid details', async function (this: CustomWorl
 When('I authenticate with Restful Booker', async function (this: CustomWorld) {
 
   const { username, password } = getRestfulBookerCredentials();
+  const response = await getApiClient(this).authenticateResponse(username, password);
 
-  this.authToken = await getApiClient(this).authenticate(username, password);
+  expect(response.status()).toBe(200);
+
+  const responseBody: unknown = await response.json();
+
+  if (!isAuthenticationResponse(responseBody)) {
+    throw new Error('The authentication response did not contain a valid token.');
+  }
+
+  this.authToken = responseBody.token;
 
 });
 
@@ -582,13 +597,7 @@ Then('the API response should contain the generated booking ID', async function 
   this: CustomWorld
 ) {
 
-  const responseBody = this.apiResponseBody;
-
-  expect(isCreatedBookingResponse(responseBody)).toBe(true);
-
-  if (!isCreatedBookingResponse(responseBody)) {
-    throw new Error('The create-booking response did not contain a booking ID.');
-  }
+  const responseBody = getBookingCreationResponse(this);
 
   expect(responseBody.bookingid).toBeGreaterThan(0);
   expect(this.bookingId).toBe(responseBody.bookingid);
@@ -599,13 +608,7 @@ Then('the created booking should match the submitted details', async function (
   this: CustomWorld
 ) {
 
-  const responseBody = this.apiResponseBody;
-
-  expect(isCreatedBookingResponse(responseBody)).toBe(true);
-
-  if (!isCreatedBookingResponse(responseBody)) {
-    throw new Error('The create-booking response did not contain booking details.');
-  }
+  const responseBody = getBookingCreationResponse(this);
 
   expect(this.bookingData).toBeDefined();
   expect(responseBody.booking).toEqual(this.bookingData);
@@ -620,7 +623,7 @@ Then('the retrieved booking should match the updated details', async function (
     throw new Error('No updated booking details are available for comparison.');
   }
 
-  const booking = await getApiResponse(this).json();
+  const booking = await getBookingResponseData(this);
   expect(booking).toEqual(this.updatedBookingData);
 
 });
@@ -633,7 +636,7 @@ Then('the retrieved booking should reflect the partial update', async function (
     throw new Error('Original or updated booking details are unavailable for comparison.');
   }
 
-  const booking = await getApiResponse(this).json();
+  const booking = await getBookingResponseData(this);
 
   expect(booking.firstname).toBe(this.updatedBookingData.firstname);
   expect(booking.firstname).not.toBe(this.bookingData.firstname);
@@ -657,6 +660,6 @@ Then('the retrieved booking should match its original details', async function (
     throw new Error('No original booking details are available for comparison.');
   }
 
-  expect(await getApiResponse(this).json()).toEqual(this.bookingData);
+  expect(await getBookingResponseData(this)).toEqual(this.bookingData);
 
 });
