@@ -57,6 +57,7 @@ Feature: Booking API
     And I authenticate with Restful Booker
     When I update that booking with new details
     Then the API response status should be 200
+    And the booking response should contain booking details
     When I send a GET request to retrieve that booking
     Then the API response status should be 200
     And the retrieved booking should match the updated details
@@ -114,6 +115,7 @@ Feature: Booking API
     And I authenticate with Restful Booker
     When I patch only the firstname of that booking
     Then the API response status should be 200
+    And the booking response should contain booking details
     When I send a GET request to retrieve that booking
     Then the API response status should be 200
     And the retrieved booking should reflect the partial update
