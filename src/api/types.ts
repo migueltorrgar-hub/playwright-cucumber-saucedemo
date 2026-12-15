@@ -11,3 +11,5 @@ export interface BookingData {
   bookingdates: BookingDates;
   additionalneeds?: string;
 }
+
+export type BookingPatchData = Partial<BookingData>;

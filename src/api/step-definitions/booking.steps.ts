@@ -461,6 +461,95 @@ When('I attempt to delete that booking with an invalid authentication token', as
 
 });
 
+When('I patch only the firstname of that booking', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to update.');
+  }
+
+  if (!this.bookingData) {
+    throw new Error('No original booking details are available for comparison.');
+  }
+
+  if (!this.authToken) {
+    throw new Error('No authentication token is available to update the booking.');
+  }
+
+  const firstname = `${this.bookingData.firstname}-patched`;
+  this.updatedBookingData = {
+    ...this.bookingData,
+    firstname
+  };
+
+  this.apiResponse = await getApiClient(this).patchBooking(
+    this.bookingId,
+    { firstname },
+    this.authToken
+  );
+
+});
+
+When('I attempt to patch that booking without an authentication token', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to update.');
+  }
+
+  if (!this.bookingData) {
+    throw new Error('No original booking details are available for comparison.');
+  }
+
+  this.apiResponse = await getApiClient(this).patchBooking(
+    this.bookingId,
+    { firstname: `${this.bookingData.firstname}-unauthorized` }
+  );
+
+});
+
+When('I attempt to patch that booking with an invalid authentication token', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No booking ID is available to update.');
+  }
+
+  if (!this.bookingData) {
+    throw new Error('No original booking details are available for comparison.');
+  }
+
+  this.apiResponse = await getApiClient(this).patchBooking(
+    this.bookingId,
+    { firstname: `${this.bookingData.firstname}-unauthorized` },
+    'invalid-phase-one-token'
+  );
+
+});
+
+When('I patch a non-existent booking with a new firstname', async function (
+  this: CustomWorld
+) {
+
+  if (this.bookingId === undefined) {
+    throw new Error('No non-existent booking ID is available to update.');
+  }
+
+  if (!this.authToken) {
+    throw new Error('No authentication token is available to update the booking.');
+  }
+
+  this.apiResponse = await getApiClient(this).patchBooking(
+    this.bookingId,
+    { firstname: 'Nonexistent-booking-patch' },
+    this.authToken
+  );
+
+});
+
 When('I update that booking with new details', async function (this: CustomWorld) {
 
   if (this.bookingId === undefined) {
@@ -532,6 +621,22 @@ Then('the retrieved booking should match the updated details', async function (
   }
 
   const booking = await getApiResponse(this).json();
+  expect(booking).toEqual(this.updatedBookingData);
+
+});
+
+Then('the retrieved booking should reflect the partial update', async function (
+  this: CustomWorld
+) {
+
+  if (!this.bookingData || !this.updatedBookingData) {
+    throw new Error('Original or updated booking details are unavailable for comparison.');
+  }
+
+  const booking = await getApiResponse(this).json();
+
+  expect(booking.firstname).toBe(this.updatedBookingData.firstname);
+  expect(booking.firstname).not.toBe(this.bookingData.firstname);
   expect(booking).toEqual(this.updatedBookingData);
 
 });

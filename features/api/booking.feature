@@ -108,3 +108,38 @@ Feature: Booking API
     When I send a GET request to retrieve that booking
     Then the API response status should be 200
     And the retrieved booking should match its original details
+
+  Scenario: Partially update only the firstname of a booking
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I patch only the firstname of that booking
+    Then the API response status should be 200
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should reflect the partial update
+
+  Scenario: Reject a PATCH request without an authentication token
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I attempt to patch that booking without an authentication token
+    Then the API response status should be 403
+    And the unauthorized response should report forbidden
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should match its original details
+
+  Scenario: Reject a PATCH request with an invalid authentication token
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I attempt to patch that booking with an invalid authentication token
+    Then the API response status should be 403
+    And the unauthorized response should report forbidden
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should match its original details
+
+  Scenario: PATCH a booking with a non-existent ID
+    When I authenticate with Restful Booker
+    And I select and verify a non-existent booking ID
+    When I patch a non-existent booking with a new firstname
+    Then the API response status should be 405
