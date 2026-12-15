@@ -68,3 +68,43 @@ Feature: Booking API
     Then the API response status should be 201
     When I send a GET request to retrieve that booking
     Then the API response status should be 404
+
+  Scenario: Reject a PUT request without an authentication token
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I attempt to update that booking without an authentication token
+    Then the API response status should be 403
+    And the unauthorized response should report forbidden
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should match its original details
+
+  Scenario: Reject a PUT request with an invalid authentication token
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I attempt to update that booking with an invalid authentication token
+    Then the API response status should be 403
+    And the unauthorized response should report forbidden
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should match its original details
+
+  Scenario: Reject a DELETE request without an authentication token
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I attempt to delete that booking without an authentication token
+    Then the API response status should be 403
+    And the unauthorized response should report forbidden
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should match its original details
+
+  Scenario: Reject a DELETE request with an invalid authentication token
+    Given I create a booking with valid details
+    And I authenticate with Restful Booker
+    When I attempt to delete that booking with an invalid authentication token
+    Then the API response status should be 403
+    And the unauthorized response should report forbidden
+    When I send a GET request to retrieve that booking
+    Then the API response status should be 200
+    And the retrieved booking should match its original details
