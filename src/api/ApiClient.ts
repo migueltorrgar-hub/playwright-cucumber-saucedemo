@@ -1,6 +1,6 @@
 
 import { APIRequestContext, APIResponse, request } from 'playwright';
-import { BookingData } from './types';
+import { BookingData, BookingPatchData } from './types';
 
 export class ApiClient {
 
@@ -50,6 +50,20 @@ export class ApiClient {
   ): Promise<APIResponse> {
 
     return await this.apiContext.put(`/booking/${bookingId}`, {
+      data: bookingData,
+      ...this.bookingAuthOptions(token)
+    });
+
+  }
+
+  // Partially update a booking
+  async patchBooking(
+    bookingId: number,
+    bookingData: BookingPatchData,
+    token?: string
+  ): Promise<APIResponse> {
+
+    return await this.apiContext.patch(`/booking/${bookingId}`, {
       data: bookingData,
       ...this.bookingAuthOptions(token)
     });

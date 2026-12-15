@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { ApiClient } from '../../src/api/ApiClient';
 import { BookingDataFactory } from '../../src/test-data/booking.factory';
 
-type BookingMethod = 'PUT' | 'DELETE';
+type BookingMethod = 'PUT' | 'PATCH' | 'DELETE';
 
 async function getRequestCookie(
   method: BookingMethod,
@@ -52,7 +52,9 @@ async function getRequestCookie(
           BookingDataFactory.create(),
           token
         )
-      : await apiClient.deleteBooking(1, token);
+      : method === 'PATCH'
+        ? await apiClient.patchBooking(1, { firstname: 'Patch test' }, token)
+        : await apiClient.deleteBooking(1, token);
 
     expect(requestResponse.status()).toBe(204);
     await requestResponse.dispose();
@@ -67,7 +69,7 @@ async function getRequestCookie(
 
 }
 
-for (const method of ['PUT', 'DELETE'] as const) {
+for (const method of ['PUT', 'PATCH', 'DELETE'] as const) {
   test(`${method} without a token does not send stored cookies`, async () => {
     expect(await getRequestCookie(method)).toBe('');
   });
