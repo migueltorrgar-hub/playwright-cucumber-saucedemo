@@ -2,6 +2,14 @@
 import { APIRequestContext, APIResponse, request } from 'playwright';
 import { BookingData, BookingPatchData } from './types';
 
+export type JsonPayload =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonPayload[]
+  | { [key: string]: JsonPayload };
+
 export class ApiClient {
 
   private apiContext!: APIRequestContext;
@@ -31,6 +39,17 @@ export class ApiClient {
 
   }
 
+  async createBookingWithRawPayload(payload: JsonPayload): Promise<APIResponse> {
+
+    return await this.apiContext.post('/booking', {
+      data: JSON.stringify(payload),
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    });
+
+  }
+
   // Create a booking with potentially invalid data
   async createBookingWithInvalidData(
     bookingData: Partial<BookingData>
@@ -56,6 +75,22 @@ export class ApiClient {
 
   }
 
+  async updateBookingWithRawPayload(
+    bookingId: number,
+    payload: JsonPayload,
+    token?: string
+  ): Promise<APIResponse> {
+
+    return await this.apiContext.put(`/booking/${bookingId}`, {
+      data: JSON.stringify(payload),
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.bookingAuthOptions(token).headers
+      }
+    });
+
+  }
+
   // Partially update a booking
   async patchBooking(
     bookingId: number,
@@ -66,6 +101,22 @@ export class ApiClient {
     return await this.apiContext.patch(`/booking/${bookingId}`, {
       data: bookingData,
       ...this.bookingAuthOptions(token)
+    });
+
+  }
+
+  async patchBookingWithRawPayload(
+    bookingId: number,
+    payload: JsonPayload,
+    token?: string
+  ): Promise<APIResponse> {
+
+    return await this.apiContext.patch(`/booking/${bookingId}`, {
+      data: JSON.stringify(payload),
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.bookingAuthOptions(token).headers
+      }
     });
 
   }
