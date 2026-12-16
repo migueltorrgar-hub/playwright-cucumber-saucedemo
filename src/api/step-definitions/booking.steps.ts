@@ -1,5 +1,12 @@
 
-import { When, Then, Before, After, Status } from '@cucumber/cucumber';
+import {
+  When,
+  Then,
+  Before,
+  After,
+  AfterStep,
+  Status
+} from '@cucumber/cucumber';
 import { APIResponse } from 'playwright';
 import { randomInt } from 'node:crypto';
 import { ApiClient } from '../ApiClient';
@@ -11,14 +18,20 @@ import {
 } from '../../test-data/booking.factory';
 import {
   getRestfulBookerConfig,
-  getRestfulBookerCredentials,
-  RestfulBookerCredentials
+  getRestfulBookerCredentials
 } from '../../config/test-config';
+import {
+  combineScenarioAndCleanupErrors,
+  cleanupOwnedBookingsAndDispose,
+  deferBookingPostOrphanRisk,
+  markOwnedBookingCleanedAfterVerification,
+  parseBookingPostResponseBody,
+  registerBookingPostOwnership
+} from '../booking-cleanup';
 import {
   isAuthenticationResponse,
   isBookingCreationResponse,
   isBookingData,
-  isBookingIdEntry,
   isBookingIdList
 } from '../response-validators';
 
@@ -78,6 +91,20 @@ function getBookingCreationResponse(world: CustomWorld) {
 
 }
 
+async function readBookingPostResponseBody(world: CustomWorld): Promise<unknown> {
+
+  try {
+    const responseText = await getApiResponse(world).text();
+    return parseBookingPostResponseBody(responseText);
+  } catch (error) {
+    throw new Error(
+      'The POST /booking response could not be read; a booking may have been created, but ownership could not be established.',
+      { cause: error }
+    );
+  }
+
+}
+
 async function selectNonexistentBookingId(world: CustomWorld): Promise<void> {
 
   const apiClient = getApiClient(world);
@@ -111,106 +138,67 @@ Before({ tags: '@api' }, async function (this: CustomWorld) {
 
 });
 
-After({ tags: '@api' }, async function (this: CustomWorld, { result }) {
+After({ tags: '@api' }, async function (this: CustomWorld) {
 
-  const cleanupFailures: Array<{
-    stage: 'authentication' | 'DELETE' | 'APIRequestContext disposal';
-    message: string;
-    cause: unknown;
-  }> = [];
+  const pendingBookingIds = [...this.ownedBookingIds].filter(
+    (bookingId) => !this.cleanedBookingIds.has(bookingId)
+  );
+  const cleanupErrors: unknown[] = [];
 
-  try {
-    if (
-      this.apiClient &&
-      this.bookingCreated &&
-      this.bookingId !== undefined &&
-      !this.bookingDeleted
-    ) {
-      let token = this.authToken;
+  if (this.apiClient) {
+    const apiClient = this.apiClient;
 
-      if (!token) {
-        let credentials: RestfulBookerCredentials | undefined;
-
-        try {
-          credentials = getRestfulBookerCredentials();
-        } catch (error) {
-          cleanupFailures.push({
-            stage: 'authentication',
-            message: 'Cleanup credentials are not configured.',
-            cause: error
-          });
-        }
-
-        if (credentials) {
-          try {
-            token = await this.apiClient.authenticate(
-              credentials.username,
-              credentials.password
-            );
-          } catch (error) {
-            cleanupFailures.push({
-              stage: 'authentication',
-              message: 'Authentication failed while cleaning up the test booking.',
-              cause: error
-            });
+    try {
+      await cleanupOwnedBookingsAndDispose(
+        apiClient,
+        pendingBookingIds,
+        async () => {
+          if (this.authToken) {
+            return this.authToken;
           }
-        }
-      }
 
-      if (token) {
-        try {
-          const deleteResponse = await this.apiClient.deleteBooking(
-            this.bookingId,
-            token
-          );
-
-          if (deleteResponse.status() !== 201) {
-            cleanupFailures.push({
-              stage: 'DELETE',
-              message: `Deleting the test booking failed with status ${deleteResponse.status()}.`,
-              cause: new Error(`Unexpected DELETE status ${deleteResponse.status()}.`)
-            });
-          }
-        } catch (error) {
-          cleanupFailures.push({
-            stage: 'DELETE',
-            message: 'The test booking could not be deleted.',
-            cause: error
-          });
+          const { username, password } = getRestfulBookerCredentials();
+          return await apiClient.authenticate(username, password);
         }
-      }
+      );
+    } catch (cleanupError) {
+      cleanupErrors.push(cleanupError);
     }
-  } finally {
-    if (this.apiClient) {
-      try {
-        await this.apiClient.dispose();
-      } catch (error) {
-        cleanupFailures.push({
-          stage: 'APIRequestContext disposal',
-          message: 'The API request context could not be disposed.',
-          cause: error
-        });
-      }
-    }
+  } else if (pendingBookingIds.length > 0) {
+    cleanupErrors.push(new Error(
+      'Scenario-owned bookings remain, but the API client is unavailable for cleanup.'
+    ));
   }
 
-  for (const cleanupFailure of cleanupFailures) {
-    console.error(
-      `API scenario cleanup error [${cleanupFailure.stage}]: ${cleanupFailure.message}`
+  if (
+    this.deferredOrphanRiskErrors.length > 0 ||
+    cleanupErrors.length > 0
+  ) {
+    throw combineScenarioAndCleanupErrors(
+      this.scenarioError,
+      this.deferredOrphanRiskErrors,
+      cleanupErrors
     );
   }
 
-  if (cleanupFailures.length > 0 && result?.status === Status.PASSED) {
-    const failedStages = [
-      ...new Set(cleanupFailures.map((cleanupFailure) => cleanupFailure.stage))
-    ];
-    const safeErrors = cleanupFailures.map(
-      (cleanupFailure) => new Error(cleanupFailure.message)
-    );
+});
 
-    throw new AggregateError(
-      safeErrors,
-      `API scenario cleanup failed during: ${failedStages.join(', ')}.`
+AfterStep({ tags: '@api' }, function (this: CustomWorld, { error, result }) {
+
+  if (
+    this.scenarioError === undefined &&
+    error !== undefined &&
+    error !== null &&
+    error !== false
+  ) {
+    this.scenarioError = error;
+  } else if (
+    this.scenarioError === undefined &&
+    result.status !== Status.PASSED &&
+    result.status !== Status.SKIPPED
+  ) {
+    this.scenarioError = new Error(
+      `The scenario step failed with status ${result.status}.`
     );
   }
 
@@ -270,6 +258,14 @@ When('I send a GET request to retrieve that booking', async function (this: Cust
 
   this.apiResponse = await getApiClient(this).getBooking(this.bookingId);
 
+  markOwnedBookingCleanedAfterVerification(
+    this.bookingId,
+    this.bookingDeleteSucceeded ? 201 : 0,
+    this.apiResponse.status(),
+    this.ownedBookingIds,
+    this.cleanedBookingIds
+  );
+
 });
 
 // Validate booking details
@@ -293,12 +289,31 @@ When('I create a booking with valid details', async function (this: CustomWorld)
   const bookingData = BookingDataFactory.createUnique();
 
   this.bookingData = bookingData;
-  this.apiResponse = await getApiClient(this).createBooking(bookingData);
-  this.apiResponseBody = await this.apiResponse.json();
+  try {
+    this.apiResponse = await getApiClient(this).createBooking(bookingData);
+  } catch (error) {
+    throw new Error(
+      'POST /booking failed before ownership could be confirmed; a booking may have been created.',
+      { cause: error }
+    );
+  }
 
-  if (isBookingIdEntry(this.apiResponseBody)) {
-    this.bookingId = this.apiResponseBody.bookingid;
-    this.bookingCreated = true;
+  this.apiResponseBody = await readBookingPostResponseBody(this);
+
+  const ownership = registerBookingPostOwnership(
+    this.apiResponseBody,
+    bookingData,
+    this.ownedBookingIds
+  );
+
+  if (ownership.bookingId !== undefined) {
+    this.bookingId = ownership.bookingId;
+  }
+
+  if (ownership.possibleOrphan) {
+    throw new Error(
+      'POST /booking did not establish ownership from a matching creation response; a booking may have been created and was not deleted.'
+    );
   }
 
 });
@@ -307,34 +322,42 @@ When('I create a booking with invalid details', async function (this: CustomWorl
 
   getRestfulBookerCredentials();
 
-  this.apiResponse = await getApiClient(this).createBookingWithInvalidData({});
-
-  const responseBody = await this.apiResponse.text();
-
-  if (responseBody.length > 0) {
-    try {
-      this.apiResponseBody = JSON.parse(responseBody);
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) {
-        throw error;
-      }
-    }
+  try {
+    this.apiResponse = await getApiClient(this).createBookingWithInvalidData({});
+  } catch (error) {
+    this.deferredOrphanRiskErrors.push(new Error(
+      'POST /booking failed before a response was received; a booking may have been created and ownership could not be established.',
+      { cause: error }
+    ));
+    return;
   }
 
-  if (isBookingIdEntry(this.apiResponseBody)) {
-    this.bookingId = this.apiResponseBody.bookingid;
-    this.bookingCreated = true;
-  }
-
-  if (
-    this.apiResponse.status() >= 200 &&
-    this.apiResponse.status() < 300 &&
-    !this.bookingCreated
-  ) {
-    throw new Error(
-      'Invalid booking data unexpectedly created a booking, but the response did not contain a booking ID for cleanup.'
+  try {
+    this.apiResponseBody = await readBookingPostResponseBody(this);
+  } catch (error) {
+    this.apiResponseBody = undefined;
+    this.deferredOrphanRiskErrors.push(
+      error instanceof Error
+        ? error
+        : new Error(
+          'The POST /booking response could not be read; a booking may have been created and ownership could not be established.',
+          { cause: error }
+        )
     );
+    return;
   }
+
+  const ownership = registerBookingPostOwnership(
+    this.apiResponseBody,
+    undefined,
+    this.ownedBookingIds
+  );
+
+  deferBookingPostOrphanRisk(
+    ownership,
+    this.apiResponse.status(),
+    this.deferredOrphanRiskErrors
+  );
 
 });
 
@@ -392,11 +415,12 @@ When('I delete that booking', async function (this: CustomWorld) {
     throw new Error('No authentication token is available to delete the booking.');
   }
 
+  this.bookingDeleteSucceeded = false;
   this.apiResponse = await getApiClient(this).deleteBooking(
     this.bookingId,
     this.authToken
   );
-  this.bookingDeleted = this.apiResponse.status() === 201;
+  this.bookingDeleteSucceeded = this.apiResponse.status() === 201;
 
 });
 

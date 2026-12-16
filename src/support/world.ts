@@ -24,11 +24,14 @@ export class CustomWorld extends World {
   apiResponse?: APIResponse;
   apiResponseBody?: unknown;
   bookingId?: number;
+  ownedBookingIds = new Set<number>();
+  cleanedBookingIds = new Set<number>();
   bookingData?: BookingData;
   authToken?: string;
   updatedBookingData?: BookingData;
-  bookingCreated = false;
-  bookingDeleted = false;
+  bookingDeleteSucceeded = false;
+  scenarioError?: unknown;
+  deferredOrphanRiskErrors: Error[] = [];
 
   constructor(options: IWorldOptions) {
     super(options);
