@@ -7,6 +7,30 @@ import { CartPage } from '../pages/CartPage';
 import { CheckoutPage } from '../pages/CheckoutPage';
 import { CheckoutDataFactory } from '../test-data/checkout.factory';
 
+function amountToCents(amount: number): number {
+
+  if (!Number.isFinite(amount)) {
+    throw new Error(`Monetary amount "${amount}" must be finite.`);
+  }
+
+  if (amount < 0) {
+    throw new Error(`Monetary amount "${amount}" cannot be negative.`);
+  }
+
+  const [coefficient, exponentText] = amount.toString().toLowerCase().split('e');
+  const fractionalDigits = coefficient?.split('.')[1]?.length ?? 0;
+  const exponent = exponentText === undefined ? 0 : Number(exponentText);
+
+  if (fractionalDigits - exponent > 2) {
+    throw new Error(
+      `Monetary amount "${amount}" cannot have more than two decimal places.`
+    );
+  }
+
+  return Math.round(amount * 100);
+
+}
+
 Then(
   'the products list should contain {int} products',
   async function (this: CustomWorld, expectedCount: number) {
@@ -139,6 +163,11 @@ Then(
       Number(price.replace('$', ''))
     );
 
+    expect(
+      numericPrices.every(price => Number.isFinite(price)),
+      'Product prices must all be finite before checking their order.'
+    ).toBe(true);
+
     const sortedPrices = [...numericPrices].sort((a, b) => a - b);
 
     expect(numericPrices).toEqual(sortedPrices);
@@ -157,6 +186,11 @@ Then(
     const numericPrices = actualPrices.map(price =>
       Number(price.replace('$', ''))
     );
+
+    expect(
+      numericPrices.every(price => Number.isFinite(price)),
+      'Product prices must all be finite before checking their order.'
+    ).toBe(true);
 
     const sortedPrices = [...numericPrices].sort((a, b) => b - a);
 
@@ -352,6 +386,28 @@ When(
 );
 
 When(
+  'the user cancels checkout information',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+
+    await checkoutPage.cancelCheckoutInformation();
+
+  }
+);
+
+When(
+  'the user cancels checkout overview',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+
+    await checkoutPage.cancelCheckoutOverview();
+
+  }
+);
+
+When(
   'the user enters valid customer information',
   async function (this: CustomWorld) {
 
@@ -429,14 +485,103 @@ Then(
 );
 
 Then(
+  'the checkout overview should contain the following items',
+  async function (this: CustomWorld, dataTable: DataTable) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+    const expectedItems = dataTable.hashes().map((row) => {
+      const productName = row.Product?.trim() ?? '';
+      const quantity = Number(row.Quantity);
+      const unitPriceText = row['Unit price']?.trim() ?? '';
+      const unitPrice = Number(unitPriceText);
+
+      if (
+        !productName ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        !/^\d+(?:\.\d{1,2})?$/.test(unitPriceText) ||
+        !Number.isFinite(unitPrice) ||
+        unitPrice < 0
+      ) {
+        throw new Error(
+          'Checkout item table must contain a product name, positive integer quantity, and finite non-negative unit price with at most two decimal places.'
+        );
+      }
+
+      return {
+        productName,
+        quantity,
+        unitPriceInCents: amountToCents(unitPrice)
+      };
+    });
+
+    const actualItems = (await checkoutPage.getOverviewItems()).map((item) => ({
+      productName: item.productName,
+      quantity: item.quantity,
+      unitPriceInCents: amountToCents(item.unitPrice)
+    }));
+
+    expect(
+      actualItems,
+      'Checkout overview line items should match the expected names, quantities, and prices.'
+    ).toEqual(expectedItems);
+
+    const expectedSubtotalInCents = expectedItems.reduce(
+      (subtotal, item) => subtotal + item.quantity * item.unitPriceInCents,
+      0
+    );
+    const actualSubtotalInCents = amountToCents(
+      await checkoutPage.getSubtotal()
+    );
+
+    expect(
+      actualSubtotalInCents,
+      'Displayed subtotal should equal the sum of checkout line items.'
+    ).toBe(expectedSubtotalInCents);
+
+  }
+);
+
+Then(
+  'the payment information should be {string}',
+  async function (this: CustomWorld, expectedPaymentInformation: string) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+
+    expect(await checkoutPage.getPaymentInformation()).toBe(
+      expectedPaymentInformation
+    );
+
+  }
+);
+
+Then(
+  'the shipping information should be {string}',
+  async function (this: CustomWorld, expectedShippingInformation: string) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+
+    expect(await checkoutPage.getShippingInformation()).toBe(
+      expectedShippingInformation
+    );
+
+  }
+);
+
+Then(
   'the order subtotal should be {float}',
   async function (this: CustomWorld, expectedSubtotal: number) {
 
     const checkoutPage = new CheckoutPage(this.requirePage());
+    const actualSubtotalCents = amountToCents(
+      await checkoutPage.getSubtotal()
+    );
+    const expectedSubtotalCents = amountToCents(expectedSubtotal);
 
-    const actualSubtotal = await checkoutPage.getSubtotal();
-
-    expect(actualSubtotal).toBe(expectedSubtotal);
+    expect(
+      actualSubtotalCents,
+      `Expected subtotal ${expectedSubtotalCents} cents but received ${actualSubtotalCents} cents.`
+    ).toBe(expectedSubtotalCents);
 
   }
 );
@@ -446,10 +591,13 @@ Then(
   async function (this: CustomWorld, expectedTax: number) {
 
     const checkoutPage = new CheckoutPage(this.requirePage());
+    const actualTaxCents = amountToCents(await checkoutPage.getTax());
+    const expectedTaxCents = amountToCents(expectedTax);
 
-    const actualTax = await checkoutPage.getTax();
-
-    expect(actualTax).toBe(expectedTax);
+    expect(
+      actualTaxCents,
+      `Expected tax ${expectedTaxCents} cents but received ${actualTaxCents} cents.`
+    ).toBe(expectedTaxCents);
 
   }
 );
@@ -459,10 +607,35 @@ Then(
   async function (this: CustomWorld, expectedTotal: number) {
 
     const checkoutPage = new CheckoutPage(this.requirePage());
+    const actualTotalCents = amountToCents(await checkoutPage.getTotal());
+    const expectedTotalCents = amountToCents(expectedTotal);
 
-    const actualTotal = await checkoutPage.getTotal();
+    expect(
+      actualTotalCents,
+      `Expected total ${expectedTotalCents} cents but received ${actualTotalCents} cents.`
+    ).toBe(expectedTotalCents);
 
-    expect(actualTotal).toBe(expectedTotal);
+  }
+);
+
+Then(
+  'the order total should equal the subtotal plus tax',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+    const [subtotal, tax, total] = await Promise.all([
+      checkoutPage.getSubtotal(),
+      checkoutPage.getTax(),
+      checkoutPage.getTotal()
+    ]);
+    const subtotalCents = amountToCents(subtotal);
+    const taxCents = amountToCents(tax);
+    const totalCents = amountToCents(total);
+
+    expect(
+      totalCents,
+      `Order total was ${totalCents} cents; expected ${subtotalCents} cents subtotal + ${taxCents} cents tax.`
+    ).toBe(subtotalCents + taxCents);
 
   }
 );
@@ -487,6 +660,51 @@ Then(
     const actualTitle = await checkoutPage.getConfirmationTitle();
 
     expect(actualTitle).toBe('Thank you for your order!');
+
+  }
+);
+
+Then(
+  'the secondary order confirmation message should be {string}',
+  async function (this: CustomWorld, expectedMessage: string) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+    const actualMessage = await checkoutPage.getSecondaryConfirmationMessage();
+
+    expect(actualMessage).toBe(expectedMessage);
+
+  }
+);
+
+Then(
+  'the order completion illustration should be visible',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+
+    await expect(checkoutPage.getCompletionIllustrationLocator()).toBeVisible();
+
+  }
+);
+
+Then(
+  'the current page URL pathname should be {string}',
+  async function (this: CustomWorld, expectedPathname: string) {
+
+    const actualPathname = new URL(this.requirePage().url()).pathname;
+
+    expect(actualPathname).toBe(expectedPathname);
+
+  }
+);
+
+When(
+  'the user clicks Back Home',
+  async function (this: CustomWorld) {
+
+    const checkoutPage = new CheckoutPage(this.requirePage());
+
+    await checkoutPage.clickBackHome();
 
   }
 );
