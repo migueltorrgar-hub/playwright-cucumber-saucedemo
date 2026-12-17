@@ -26,6 +26,7 @@ import {
   deferBookingPostOrphanRisk,
   markOwnedBookingCleanedAfterVerification,
   parseBookingPostResponseBody,
+  processInvalidBookingPostResponse,
   registerBookingPostOwnership
 } from '../booking-cleanup';
 import {
@@ -93,9 +94,15 @@ function getBookingCreationResponse(world: CustomWorld) {
 
 async function readBookingPostResponseBody(world: CustomWorld): Promise<unknown> {
 
+  const responseText = await readBookingPostResponseText(world);
+  return parseBookingPostResponseBody(responseText);
+
+}
+
+async function readBookingPostResponseText(world: CustomWorld): Promise<string> {
+
   try {
-    const responseText = await getApiResponse(world).text();
-    return parseBookingPostResponseBody(responseText);
+    return await getApiResponse(world).text();
   } catch (error) {
     throw new Error(
       'The POST /booking response could not be read; a booking may have been created, but ownership could not be established.',
@@ -332,8 +339,10 @@ When('I create a booking with invalid details', async function (this: CustomWorl
     return;
   }
 
+  let responseText: string;
   try {
-    this.apiResponseBody = await readBookingPostResponseBody(this);
+    responseText = await readBookingPostResponseText(this);
+    this.apiResponseBody = parseBookingPostResponseBody(responseText);
   } catch (error) {
     this.apiResponseBody = undefined;
     this.deferredOrphanRiskErrors.push(
@@ -347,16 +356,25 @@ When('I create a booking with invalid details', async function (this: CustomWorl
     return;
   }
 
-  const ownership = registerBookingPostOwnership(
-    this.apiResponseBody,
-    undefined,
-    this.ownedBookingIds
-  );
+  const response = getApiResponse(this);
+  processInvalidBookingPostResponse(
+    getRestfulBookerConfig().allowLocalValidationMarker,
+    response.status(),
+    response.headers(),
+    responseText,
+    () => {
+      const ownership = registerBookingPostOwnership(
+        this.apiResponseBody,
+        undefined,
+        this.ownedBookingIds
+      );
 
-  deferBookingPostOrphanRisk(
-    ownership,
-    this.apiResponse.status(),
-    this.deferredOrphanRiskErrors
+      deferBookingPostOrphanRisk(
+        ownership,
+        response.status(),
+        this.deferredOrphanRiskErrors
+      );
+    }
   );
 
 });

@@ -9,6 +9,7 @@ export interface RestfulBookerCredentials {
 
 export interface RestfulBookerConfig extends RestfulBookerCredentials {
   baseUrl: string;
+  allowLocalValidationMarker: boolean;
 }
 
 function getBaseUrl(environmentVariable: string, defaultValue: string): string {
@@ -69,11 +70,18 @@ export function getRestfulBookerCredentials(): RestfulBookerCredentials {
 
 export function getRestfulBookerConfig(): RestfulBookerConfig {
 
+  const baseUrl = getBaseUrl(
+    'RESTFUL_BOOKER_BASE_URL',
+    'https://restful-booker.herokuapp.com/'
+  );
+  // RESTFUL_BOOKER_ENABLE_LOCAL_VALIDATION_MARKER is only valid for the pinned loopback service.
+  const allowLocalValidationMarker =
+    process.env.RESTFUL_BOOKER_ENABLE_LOCAL_VALIDATION_MARKER === 'true' &&
+    baseUrl === 'http://127.0.0.1:3001/';
+
   return {
-    baseUrl: getBaseUrl(
-      'RESTFUL_BOOKER_BASE_URL',
-      'https://restful-booker.herokuapp.com/'
-    ),
+    baseUrl,
+    allowLocalValidationMarker,
     ...getRestfulBookerCredentials()
   };
 

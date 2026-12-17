@@ -5,8 +5,10 @@ import {
   cleanupOwnedBookingsAndDispose,
   combineScenarioAndCleanupErrors,
   deferBookingPostOrphanRisk,
+  isSafeLocalValidationRejection,
   markOwnedBookingCleanedAfterVerification,
   parseBookingPostResponseBody,
+  processInvalidBookingPostResponse,
   registerBookingPostOwnership
 } from '../../src/api/booking-cleanup';
 import { BookingDataFactory } from '../../src/test-data/booking.factory';
@@ -150,6 +152,121 @@ test.describe('scenario-owned booking cleanup', () => {
       )).toEqual({ possibleOrphan: true });
       expect(ownedBookingIds.size).toBe(0);
     }
+
+  });
+
+  test('accepts only the exact opted-in local validation rejection marker', () => {
+
+    const validHeaders = {
+      'x-restful-booker-error': 'INVALID_BOOKING',
+      'content-type': 'text/plain; charset=utf-8'
+    };
+
+    expect(isSafeLocalValidationRejection(
+      true,
+      500,
+      validHeaders,
+      'Internal Server Error'
+    )).toBe(true);
+
+    expect(isSafeLocalValidationRejection(
+      false,
+      500,
+      validHeaders,
+      'Internal Server Error'
+    )).toBe(false);
+    expect(isSafeLocalValidationRejection(
+      true,
+      500,
+      { 'content-type': validHeaders['content-type'] },
+      'Internal Server Error'
+    )).toBe(false);
+    expect(isSafeLocalValidationRejection(
+      true,
+      500,
+      { ...validHeaders, 'x-restful-booker-error': 'OTHER_ERROR' },
+      'Internal Server Error'
+    )).toBe(false);
+    expect(isSafeLocalValidationRejection(
+      true,
+      400,
+      validHeaders,
+      'Internal Server Error'
+    )).toBe(false);
+    expect(isSafeLocalValidationRejection(
+      true,
+      500,
+      validHeaders,
+      'Internal Server Error\n'
+    )).toBe(false);
+    expect(isSafeLocalValidationRejection(
+      true,
+      500,
+      { ...validHeaders, 'content-type': 'application/json' },
+      'Internal Server Error'
+    )).toBe(false);
+
+  });
+
+  test('safe validation rejection skips ownership and orphan handling, then disposes without booking cleanup', async () => {
+
+    const calls: string[] = [];
+    const ownedBookingIds = new Set<number>();
+    const deferredOrphanRiskErrors: Error[] = [];
+    const responseText = 'Internal Server Error';
+    const responseBody = parseBookingPostResponseBody(responseText);
+    let ownershipHandlingStarted = false;
+    const apiClient = {
+      deleteBooking: async () => {
+        calls.push('DELETE');
+        throw new Error('Unexpected DELETE request.');
+      },
+      getBooking: async () => {
+        calls.push('GET');
+        throw new Error('Unexpected GET request.');
+      },
+      dispose: async () => {
+        calls.push('dispose');
+      }
+    };
+
+    const classifiedAsSafe = processInvalidBookingPostResponse(
+      true,
+      500,
+      {
+        'x-restful-booker-error': 'INVALID_BOOKING',
+        'content-type': 'text/plain; charset=utf-8'
+      },
+      responseText,
+      () => {
+        ownershipHandlingStarted = true;
+        const ownership = registerBookingPostOwnership(
+          responseBody,
+          undefined,
+          ownedBookingIds
+        );
+        deferBookingPostOrphanRisk(
+          ownership,
+          500,
+          deferredOrphanRiskErrors
+        );
+      }
+    );
+
+    expect(classifiedAsSafe).toBe(true);
+    expect(ownershipHandlingStarted).toBe(false);
+    expect(ownedBookingIds.size).toBe(0);
+    expect(deferredOrphanRiskErrors).toEqual([]);
+
+    await cleanupOwnedBookingsAndDispose(
+      apiClient,
+      ownedBookingIds,
+      async () => {
+        throw new Error('Authentication should not be requested.');
+      }
+    );
+
+    expect(calls).toEqual(['dispose']);
 
   });
 

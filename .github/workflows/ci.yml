@@ -126,12 +126,49 @@ jobs:
       - name: Create reports directory
         run: mkdir -p reports
 
+      - name: Checkout pinned Restful Booker
+        uses: actions/checkout@v7
+        with:
+          repository: migueltorrgar-hub/restful-booker
+          ref: ff6c63edccf90bcf42e5e25310e244711cacf725
+          path: .ci/restful-booker
+          persist-credentials: false
+
+      - name: Start pinned Restful Booker
+        run: docker compose -f .ci/restful-booker/docker-compose.yml up --build --detach
+
+      - name: Wait for Restful Booker readiness
+        run: |
+          for attempt in $(seq 1 30); do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3001/ping 2>/dev/null || true)"
+            if [ "$status" = "201" ]; then
+              echo "Restful Booker is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Restful Booker did not become ready within 60 seconds."
+          exit 1
+
       - name: Run API Tests
         run: npm run test:api
         env:
-          RESTFUL_BOOKER_USERNAME: ${{ secrets.RESTFUL_BOOKER_USERNAME }}
-          RESTFUL_BOOKER_PASSWORD: ${{ secrets.RESTFUL_BOOKER_PASSWORD }}
+          RESTFUL_BOOKER_BASE_URL: http://127.0.0.1:3001/
+          RESTFUL_BOOKER_USERNAME: admin
+          RESTFUL_BOOKER_PASSWORD: password123
+          RESTFUL_BOOKER_ENABLE_LOCAL_VALIDATION_MARKER: 'true'
           CI: true
+
+      - name: Show Restful Booker logs on failure
+        if: failure()
+        run: docker compose -f .ci/restful-booker/docker-compose.yml logs --no-color || true
+
+      - name: Stop pinned Restful Booker
+        if: always()
+        run: |
+          if [ -f .ci/restful-booker/docker-compose.yml ]; then
+            docker compose -f .ci/restful-booker/docker-compose.yml down --remove-orphans
+          fi
 
       - name: Upload API Test Report
         if: always()

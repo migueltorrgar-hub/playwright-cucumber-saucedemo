@@ -14,6 +14,51 @@ export interface BookingPostOwnership {
   possibleOrphan: boolean;
 }
 
+export function isSafeLocalValidationRejection(
+  allowLocalValidationMarker: boolean,
+  responseStatus: number,
+  responseHeaders: Readonly<Record<string, string>>,
+  responseText: string
+): boolean {
+
+  const validationMarker = Object.entries(responseHeaders)
+    .find(([name]) => name.toLowerCase() === 'x-restful-booker-error')?.[1];
+  const contentType = Object.entries(responseHeaders)
+    .find(([name]) => name.toLowerCase() === 'content-type')?.[1];
+
+  return (
+    allowLocalValidationMarker &&
+    responseStatus === 500 &&
+    validationMarker === 'INVALID_BOOKING' &&
+    responseText === 'Internal Server Error' &&
+    contentType !== undefined &&
+    /^text\/plain(?:\s*;\s*charset=utf-8)?$/i.test(contentType)
+  );
+
+}
+
+export function processInvalidBookingPostResponse(
+  allowLocalValidationMarker: boolean,
+  responseStatus: number,
+  responseHeaders: Readonly<Record<string, string>>,
+  responseText: string,
+  handleUntrustedResponse: () => void
+): boolean {
+
+  if (isSafeLocalValidationRejection(
+    allowLocalValidationMarker,
+    responseStatus,
+    responseHeaders,
+    responseText
+  )) {
+    return true;
+  }
+
+  handleUntrustedResponse();
+  return false;
+
+}
+
 export function markOwnedBookingCleanedAfterVerification(
   bookingId: number,
   deleteStatus: number,
