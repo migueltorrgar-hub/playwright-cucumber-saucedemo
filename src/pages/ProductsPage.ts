@@ -119,6 +119,19 @@ async addProductToCart(productName: string): Promise<void> {
 
 }
 
+// Open the details page for a specific product
+async openProductDetails(productName: string): Promise<void> {
+
+  const product = this.page.locator('.inventory_item').filter({
+    has: this.page.locator('.inventory_item_name', {
+      hasText: productName
+    })
+  });
+
+  await product.locator('[data-test$="-title-link"]').click();
+
+}
+
 // Remove a specific product from the cart
 async removeProductFromCart(productName: string): Promise<void> {
 
