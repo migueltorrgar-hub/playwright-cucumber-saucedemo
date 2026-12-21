@@ -350,6 +350,23 @@ Then(
   }
 );
 
+Then(
+  'the shopping cart should contain the following products in any order',
+  async function (this: CustomWorld, dataTable: DataTable) {
+
+    const cartPage = new CartPage(this.requirePage());
+
+    const actualProducts = await cartPage.getCartProductNames();
+
+    const expectedProducts = dataTable
+      .raw()
+      .map(([productName]) => productName);
+
+    expect([...actualProducts].sort()).toEqual([...expectedProducts].sort());
+
+  }
+);
+
 When(
   'the user removes {string} from the shopping cart',
   async function (this: CustomWorld, productName: string) {
