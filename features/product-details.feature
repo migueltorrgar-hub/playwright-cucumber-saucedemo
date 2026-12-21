@@ -18,3 +18,10 @@ Feature: Product details
     Then the shopping cart should contain 0 items
     When the user adds the product to the cart from its details page
     Then the shopping cart should contain 1 items
+    When the user returns to the products listing from product details
+    Then the products page should be displayed
+    And the product "Sauce Labs Onesie" should show "Remove" as its cart action
+    When the user opens the shopping cart
+    Then the shopping cart should contain 1 items
+    And the shopping cart should contain the following products
+      | Sauce Labs Onesie |

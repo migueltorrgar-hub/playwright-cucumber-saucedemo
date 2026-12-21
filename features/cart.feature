@@ -26,6 +26,19 @@ Feature: Shopping cart management
     And the product "Sauce Labs Backpack" should show "Remove" as its cart action
 
   @regression
+  Scenario: Cart contents remain consistent after sorting products
+    When the user adds "Sauce Labs Backpack" to the cart
+    And the user adds "Sauce Labs Bike Light" to the cart
+    And the user sorts products by price from low to high
+    Then the product "Sauce Labs Backpack" should show "Remove" as its cart action
+    And the product "Sauce Labs Bike Light" should show "Remove" as its cart action
+    And the shopping cart should contain 2 items
+    When the user opens the shopping cart
+    Then the shopping cart should contain the following products in any order
+      | Sauce Labs Backpack   |
+      | Sauce Labs Bike Light |
+
+  @regression
   Scenario: Removing the last product from the cart clears the counter
     When the user adds "Sauce Labs Backpack" to the cart
     And the user opens the shopping cart
