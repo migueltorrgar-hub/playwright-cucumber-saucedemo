@@ -28,6 +28,27 @@ When(
   }
 );
 
+When('the user logs out', async function (this: CustomWorld) {
+
+  const productsPage = new ProductsPage(this.requirePage());
+
+  await productsPage.logout();
+
+});
+
+When('the user navigates directly to the inventory page', async function (
+  this: CustomWorld
+) {
+
+  const inventoryUrl = new URL(
+    '/inventory.html',
+    getUiTestConfig().baseUrl
+  ).toString();
+
+  await this.requirePage().goto(inventoryUrl);
+
+});
+
 // Then: Verify products page
 Then('the products page should be displayed', async function (this: CustomWorld) {
 
@@ -56,5 +77,11 @@ Then(
 Then('the user should remain on the login page', async function (this: CustomWorld) {
 
   await expect(this.requirePage()).toHaveURL(getUiTestConfig().baseUrl);
+
+});
+
+Then('the login form should be visible', async function (this: CustomWorld) {
+
+  expect(await loginPage.isLoginFormVisible()).toBe(true);
 
 });

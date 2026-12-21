@@ -77,3 +77,33 @@ Feature: User Login
     When the user logs in with username "locked_out_user" and password "secret_sauce"
     Then the error message should contain "Sorry, this user has been locked out"
     And the user should remain on the login page
+
+  @regression
+  Scenario: Log out and return to the login page
+    When the user logs in with username "standard_user" and password "secret_sauce"
+    And the user logs out
+    Then the user should remain on the login page
+    And the login form should be visible
+
+  @regression
+  Scenario: Protected inventory page requires authentication after logout
+    When the user logs in with username "standard_user" and password "secret_sauce"
+    And the user logs out
+    When the user navigates directly to the inventory page
+    Then the user should remain on the login page
+    And the login form should be visible
+
+  @regression
+  Scenario: Log in again successfully after logging out
+    When the user logs in with username "standard_user" and password "secret_sauce"
+    And the user logs out
+    And the user logs in with username "standard_user" and password "secret_sauce"
+    Then the products page should be displayed
+    And the products list should contain 6 products
+    And the products list should include the following products
+      | Sauce Labs Backpack               |
+      | Sauce Labs Bike Light             |
+      | Sauce Labs Bolt T-Shirt           |
+      | Sauce Labs Fleece Jacket          |
+      | Sauce Labs Onesie                 |
+      | Test.allTheThings() T-Shirt (Red) |
