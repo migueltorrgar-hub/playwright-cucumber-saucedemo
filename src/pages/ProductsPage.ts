@@ -8,6 +8,8 @@ export class ProductsPage {
   private readonly page: Page;
   private readonly sortDropdown: Locator;
   private readonly cartBadge: Locator;
+  private readonly menuButton: Locator;
+  private readonly logoutLink: Locator;
 
   constructor(page: Page) {
 
@@ -24,6 +26,10 @@ export class ProductsPage {
     this.sortDropdown = page.locator('[data-test="product-sort-container"]');
 
     this.cartBadge = page.locator('.shopping_cart_badge');
+
+    this.menuButton = page.locator('#react-burger-menu-btn');
+
+    this.logoutLink = page.locator('[data-test="logout-sidebar-link"]');
 
   }
 
@@ -185,5 +191,17 @@ async getCartCount(): Promise<number> {
 
 }
 
+// Log out through the navigation menu
+async logout(): Promise<void> {
+
+  await this.menuButton.click();
+
+  await this.logoutLink.waitFor({
+    state: 'visible'
+  });
+
+  await this.logoutLink.click();
+
+}
 
 }

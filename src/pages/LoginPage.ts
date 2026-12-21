@@ -42,4 +42,20 @@ export class LoginPage {
     return await this.errorMessage.innerText();
   }
 
+  async isLoginFormVisible(): Promise<boolean> {
+    await Promise.all([
+      this.usernameInput.waitFor({
+        state: 'visible'
+      }),
+      this.passwordInput.waitFor({
+        state: 'visible'
+      }),
+      this.loginButton.waitFor({
+        state: 'visible'
+      })
+    ]);
+
+    return true;
+  }
+
 }
